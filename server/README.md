@@ -62,17 +62,9 @@ Set these Render environment variables (never put keys in the repo):
   to the Resend account owner's own email.
 
 Current provider — **Resend** (free tier, 3000 emails/month, max
-100/day) via its HTTPS API. If `RESEND_API_KEY` is not set, the
-backend falls back to SMTP with these variables:
-
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
-- `SMTP_FROM` — optional, defaults to `SMTP_USER`
-
-Gmail also works with the same variables (`SMTP_HOST=smtp.gmail.com`,
-`SMTP_PORT=587`, `SMTP_PASS` = a Gmail App Password, not your normal
-Gmail password). No provider value is hardcoded in the code — the
-backend reads all of the above from the environment, so switching
-provider is only changing the Render env vars and redeploying.
+100/day) via its HTTPS API. There is no SMTP fallback any more — the
+old SMTP path was removed on 30 Nov 2026. Only the three variables
+above are read; `RESEND_API_KEY` must be set or email is skipped.
 If email is not configured, orders are still saved and the response says
 `emailSent: false, emailReason: "email not configured"`.
 

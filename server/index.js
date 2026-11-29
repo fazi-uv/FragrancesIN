@@ -142,7 +142,7 @@ app.post('/api/admin/password', requireAdmin, (req, res) => {
 // (rajputfaraz086@gmail.com, the same address order emails go to)
 // can receive a reset link. A secure random token is stored in
 // settings.json with a 1-hour expiry, and the link is emailed via
-// the same SMTP setup used for order emails. If email is not
+// the same Resend setup used for order emails. If email is not
 // configured, the token is still stored but the reply says so
 // clearly (emailSent: false) instead of claiming it worked.
 const ADMIN_EMAIL = process.env.ORDER_EMAIL_TO || 'rajputfaraz086@gmail.com';
@@ -154,11 +154,11 @@ app.post('/api/admin/forgot-password', (req, res) => {
   const token = crypto.randomBytes(32).toString('hex');
   writeSettings({ resetToken: token, resetTokenExpires: Date.now() + 60 * 60 * 1000 });
   const link = `https://fragrancesin.vercel.app/#admin?reset=${token}`;
-  // Reply immediately — never make the user wait on SMTP. The email
+  // Reply immediately — never make the user wait on email. The email
   // goes out in the background (capped at 15s inside email.js).
   // If email is not configured we say so straight away instead.
   if (!isConfigured()) {
-    return res.json({ ok: true, emailSent: false, emailPending: false, reason: 'email not configured (set ORDER_EMAIL_TO, SMTP_HOST, SMTP_USER and SMTP_PASS in Render)' });
+    return res.json({ ok: true, emailSent: false, emailPending: false, reason: 'email not configured (set RESEND_API_KEY, RESEND_FROM_EMAIL and ORDER_EMAIL_TO in Render)' });
   }
   res.json({ ok: true, emailSent: false, emailPending: true, reason: null });
   sendResetEmail(ADMIN_EMAIL, link).then(r => {
@@ -364,14 +364,14 @@ app.get('/api/orders', requireAdmin, (req, res) => {
 // Contact Us — a customer message goes to the shop email
 // (ORDER_EMAIL_TO). Same rule as orders: reply immediately, send
 // the email in the background (capped at 15s inside email.js), so
-// the form never hangs on "Sending..." if SMTP is slow or wrong.
+// the form never hangs on "Sending..." if email is slow or fails.
 app.post('/api/contact', (req, res) => {
   const { name, email, message } = req.body || {};
   if (!name || !String(name).trim()) return res.status(400).json({ error: 'Please enter your name.' });
   if (!email || !String(email).includes('@')) return res.status(400).json({ error: 'Please enter a valid email address.' });
   if (!message || !String(message).trim()) return res.status(400).json({ error: 'Please write your message.' });
   if (!isConfigured()) {
-    return res.json({ ok: true, emailSent: false, emailPending: false, reason: 'email not configured (set ORDER_EMAIL_TO, SMTP_HOST, SMTP_USER and SMTP_PASS in Render)' });
+    return res.json({ ok: true, emailSent: false, emailPending: false, reason: 'email not configured (set RESEND_API_KEY, RESEND_FROM_EMAIL and ORDER_EMAIL_TO in Render)' });
   }
   res.json({ ok: true, emailSent: false, emailPending: true, reason: null });
   sendContactEmail({ name: String(name).trim(), email: String(email).trim(), message: String(message).trim() }).then(r => {
