@@ -8,7 +8,8 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
-const { sendOrderEmail } = require('./email');
+const crypto = require('crypto');
+const { sendOrderEmail, sendResetEmail } = require('./email');
 
 const app = express();
 app.use(cors());
@@ -30,9 +31,18 @@ const SETTINGS_FILE = path.join(__dirname, 'data', 'settings.json');
 // REACT_APP_ADMIN_PASSWORD in Vercel to the same value.
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'fragrances-admin';
 if (!process.env.ADMIN_PASSWORD) console.log('Warning: using default ADMIN_PASSWORD — set ADMIN_PASSWORD in Render.');
+function readSettings() {
+  try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); }
+  catch { return {}; }
+}
+function writeSettings(patch) {
+  const next = { ...readSettings(), ...patch };
+  writeJson(SETTINGS_FILE, next);
+  return next;
+}
 function storedAdminPassword() {
-  try { const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); return typeof s.adminPassword === 'string' && s.adminPassword ? s.adminPassword : null; }
-  catch { return null; }
+  const s = readSettings();
+  return typeof s.adminPassword === 'string' && s.adminPassword ? s.adminPassword : null;
 }
 function isAdminPassword(pw) {
   if (!pw) return false;
@@ -95,7 +105,45 @@ app.post('/api/admin/password', requireAdmin, (req, res) => {
   if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
     return res.status(400).json({ error: 'New password must be at least 6 characters' });
   }
-  writeJson(SETTINGS_FILE, { adminPassword: newPassword });
+  writeSettings({ adminPassword: newPassword });
+  res.json({ ok: true });
+});
+
+// Forgot admin password — no login needed. Only the admin email
+// (rajputfaraz086@gmail.com, the same address order emails go to)
+// can receive a reset link. A secure random token is stored in
+// settings.json with a 1-hour expiry, and the link is emailed via
+// the same SMTP setup used for order emails. If email is not
+// configured, the token is still stored but the reply says so
+// clearly (emailSent: false) instead of claiming it worked.
+const ADMIN_EMAIL = process.env.ORDER_EMAIL_TO || 'rajputfaraz086@gmail.com';
+app.post('/api/admin/forgot-password', async (req, res) => {
+  const email = String((req.body || {}).email || '').trim().toLowerCase();
+  if (email !== ADMIN_EMAIL.toLowerCase()) {
+    return res.status(400).json({ error: `Reset links only go to the admin email, ${ADMIN_EMAIL}.` });
+  }
+  const token = crypto.randomBytes(32).toString('hex');
+  writeSettings({ resetToken: token, resetTokenExpires: Date.now() + 60 * 60 * 1000 });
+  const link = `https://fragrancesin.vercel.app/#admin?reset=${token}`;
+  const emailResult = await sendResetEmail(ADMIN_EMAIL, link);
+  res.json({ ok: true, emailSent: emailResult.sent, reason: emailResult.sent ? null : emailResult.reason });
+});
+
+// Reset the admin password with a token from a forgot-password email.
+// The token is single-use and expires after 1 hour.
+app.post('/api/admin/reset-password', (req, res) => {
+  const { token, newPassword } = req.body || {};
+  const s = readSettings();
+  if (!token || !s.resetToken || token !== s.resetToken) {
+    return res.status(400).json({ error: 'This reset link is invalid or has expired. Ask for a new one.' });
+  }
+  if (!s.resetTokenExpires || Date.now() > s.resetTokenExpires) {
+    return res.status(400).json({ error: 'This reset link has expired. Ask for a new one.' });
+  }
+  if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+    return res.status(400).json({ error: 'New password must be at least 6 characters' });
+  }
+  writeSettings({ adminPassword: newPassword, resetToken: null, resetTokenExpires: null });
   res.json({ ok: true });
 });
 

@@ -6,6 +6,7 @@ const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.
 // A password changed in Settings is stored on the backend and works
 // alongside that env password (see server/index.js).
 const ADMIN_PASSWORD = process.env.REACT_APP_ADMIN_PASSWORD || 'fragrances-admin';
+const ADMIN_EMAIL = 'rajputfaraz086@gmail.com';
 
 function imgSrc(image) {
   if (!image) return '';
@@ -50,6 +51,15 @@ export default function Admin({ onBack }) {
   const [statusFilter, setStatusFilter] = useState('All');
   const [selected, setSelected] = useState([]);
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' });
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState(ADMIN_EMAIL);
+  const [forgotMsg, setForgotMsg] = useState('');
+  const [resetToken, setResetToken] = useState(() => {
+    const m = window.location.hash.match(/reset=([A-Za-z0-9]+)/);
+    return m ? m[1] : '';
+  });
+  const [resetForm, setResetForm] = useState({ next: '', confirm: '' });
+  const [resetMsg, setResetMsg] = useState('');
   const [pwMsg, setPwMsg] = useState('');
   const importRef = useRef(null);
 
@@ -179,6 +189,48 @@ export default function Admin({ onBack }) {
     } catch { setMsg('Import failed — the file must be a JSON list of products with name and price.'); }
   };
 
+  // Send a password reset link to the admin email. Works from the
+  // login page (not logged in) and from Settings (logged in) — no
+  // current password needed.
+  const sendForgot = async (e) => {
+    if (e) e.preventDefault();
+    setForgotMsg('');
+    const email = (forgotEmail || '').trim().toLowerCase();
+    if (email !== ADMIN_EMAIL) { setForgotMsg(`Reset links only go to the admin email, ${ADMIN_EMAIL}.`); return; }
+    setForgotMsg('Sending…');
+    try {
+      const res = await fetch(`${API_URL}/api/admin/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setForgotMsg(d.error || 'Could not send the reset link.'); return; }
+      if (d.emailSent) setForgotMsg(`Reset link sent to ${ADMIN_EMAIL} — check your inbox. The link works for 1 hour.`);
+      else setForgotMsg(`Reset link could not be sent: ${d.reason || 'email is not configured on the server'}. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and ORDER_EMAIL_TO in Render, then try again. No reset email was sent.`);
+    } catch { setForgotMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
+  };
+
+  const doReset = async (e) => {
+    e.preventDefault();
+    setResetMsg('');
+    if (resetForm.next.length < 6) { setResetMsg('New password must be at least 6 characters.'); return; }
+    if (resetForm.next !== resetForm.confirm) { setResetMsg('New password and confirmation do not match.'); return; }
+    try {
+      const res = await fetch(`${API_URL}/api/admin/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetToken, newPassword: resetForm.next }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setResetMsg(d.error || 'This reset link is invalid or has expired. Ask for a new one.'); return; }
+      setResetMsg('Password reset. Log in with your new password below.');
+      setResetForm({ next: '', confirm: '' });
+      setResetToken('');
+      try { window.history.replaceState(null, '', '#admin'); } catch {}
+    } catch { setResetMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
+  };
+
   const changePassword = async (e) => {
     e.preventDefault();
     setPwMsg('');
@@ -206,12 +258,38 @@ export default function Admin({ onBack }) {
         <div className="fi-adm-lock-card">
           <span className="fi-mark">FI</span>
           <h1>Fragrances In — Admin</h1>
-          <p>This area is password protected. Only you can open it.</p>
-          <form onSubmit={login} className="fi-admin-form">
-            <PwField placeholder="Admin password" label="Admin password" value={pw} onChange={e => setPw(e.target.value)} autoFocus />
-            <button type="submit">Open admin panel</button>
-          </form>
-          {pwErr && <p className="fi-admin-err">{pwErr}</p>}
+          {resetToken ? (
+            <div>
+              <p>Reset your admin password. The link works for 1 hour and can only be used once.</p>
+              <form onSubmit={doReset} className="fi-admin-form">
+                <PwField placeholder="New password (at least 6 characters)" label="New password" value={resetForm.next} onChange={e => setResetForm({ ...resetForm, next: e.target.value })} autoComplete="new-password" autoFocus />
+                <PwField placeholder="Confirm new password" label="Confirm new password" value={resetForm.confirm} onChange={e => setResetForm({ ...resetForm, confirm: e.target.value })} autoComplete="new-password" />
+                <button type="submit">Reset password</button>
+              </form>
+              {resetMsg && <p className="fi-admin-msg">{resetMsg}</p>}
+              <p><button type="button" className="fi-admin-back" onClick={() => { setResetToken(''); setResetMsg(''); try { window.history.replaceState(null, '', '#admin'); } catch {} }}>Back to login</button></p>
+            </div>
+          ) : (
+            <div>
+              <p>This area is password protected. Only you can open it.</p>
+              <form onSubmit={login} className="fi-admin-form">
+                <PwField placeholder="Admin password" label="Admin password" value={pw} onChange={e => setPw(e.target.value)} autoFocus />
+                <button type="submit">Open admin panel</button>
+              </form>
+              {pwErr && <p className="fi-admin-err">{pwErr}</p>}
+              {!forgotMode && <p><button type="button" className="fi-admin-back" onClick={() => { setForgotMode(true); setForgotMsg(''); }}>Forgot password?</button></p>}
+              {forgotMode && (
+                <form onSubmit={sendForgot} className="fi-admin-form">
+                  <p>We will email a reset link to the admin email.</p>
+                  <input type="email" placeholder="Admin email" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} aria-label="Admin email" />
+                  <button type="submit">Send reset link</button>
+                  <button type="button" onClick={() => setForgotMode(false)}>Back to login</button>
+                </form>
+              )}
+              {forgotMsg && <p className="fi-admin-msg">{forgotMsg}</p>}
+              {resetMsg && <p className="fi-admin-msg">{resetMsg}</p>}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -414,6 +492,10 @@ export default function Admin({ onBack }) {
               <button type="submit">Change password</button>
             </form>
             {pwMsg && <p className="fi-admin-msg">{pwMsg}</p>}
+            <h2>Forgot password?</h2>
+            <p>Send yourself a password reset link by email — no current password needed. The link goes to rajputfaraz086@gmail.com and works for 1 hour.</p>
+            <button onClick={sendForgot}>Send reset link to rajputfaraz086@gmail.com</button>
+            {forgotMsg && <p className="fi-admin-msg">{forgotMsg}</p>}
             <h2>Store</h2>
             <p>Admin: https://fragrancesin.vercel.app/#admin<br />Backend: https://fragrancesin.onrender.com<br />Shop: https://fragrancesin.vercel.app</p>
             <p className="fi-note">For a permanent password that survives a Render restart, also set ADMIN_PASSWORD in Render and REACT_APP_ADMIN_PASSWORD in Vercel to the same new value. A password changed here only is stored on the Render disk, which can reset on a free-plan restart.</p>

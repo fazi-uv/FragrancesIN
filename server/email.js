@@ -60,4 +60,34 @@ async function sendOrderEmail(order) {
   }
 }
 
-module.exports = { sendOrderEmail, isConfigured };
+async function sendResetEmail(to, link) {
+  if (!isConfigured()) {
+    return { sent: false, reason: 'email not configured (set ORDER_EMAIL_TO, SMTP_HOST, SMTP_USER and SMTP_PASS in Render)' };
+  }
+  try {
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: Number(process.env.SMTP_PORT) === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    });
+    await transporter.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to,
+      subject: 'Reset your Fragrances In admin password',
+      text: [
+        'You asked to reset your Fragrances In admin password.',
+        '',
+        `Reset it here (valid for 1 hour): ${link}`,
+        '',
+        'If you did not ask for this, ignore this email — your password has not changed.',
+      ].join('\n'),
+    });
+    return { sent: true };
+  } catch (err) {
+    console.error('Reset email failed:', err.message);
+    return { sent: false, reason: err.message };
+  }
+}
+
+module.exports = { sendOrderEmail, sendResetEmail, isConfigured };

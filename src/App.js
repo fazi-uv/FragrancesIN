@@ -16,7 +16,7 @@ export default function App() {
   const [filter, setFilter] = useState('All');
   const [orderMsg, setOrderMsg] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [admin, setAdmin] = useState(window.location.hash === '#admin');
+  const [admin, setAdmin] = useState((window.location.hash === '#admin' || window.location.hash.startsWith('#admin?')));
   const [detailId, setDetailId] = useState(() => {
     const m = window.location.hash.match(/^#product-(\d+)$/);
     return m ? Number(m[1]) : null;
@@ -30,7 +30,7 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
-      setAdmin(window.location.hash === '#admin');
+      setAdmin((window.location.hash === '#admin' || window.location.hash.startsWith('#admin?')));
       setVerify(window.location.hash === '#verify');
       if (window.location.hash !== '#verify') setVerifyResult(null);
       const m = window.location.hash.match(/^#product-(\d+)$/);
@@ -226,17 +226,18 @@ export default function App() {
         <h2>BEST SELLERS</h2>
         <div className="fi-grid fi-best-grid">
           {visible.slice(0, 4).map(p => (
-            <article key={p.id} className="fi-card fi-best-card" onClick={() => openProduct(p)}>
+            <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
               {p.image ? (
                 <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
               ) : (
-                <div className="fi-bottle" style={{ background: p.shade }}><span>FI</span>{p.tag && <em>{p.tag}</em>}</div>
+                <div className="fi-bottle" style={{ background: p.shade }}>
+                  <span>FI</span>
+                  {p.tag && <em>{p.tag}</em>}
+                </div>
               )}
               <h3>{p.name}</h3>
-              <p className="fi-best-brand">Fragrances In</p>
-              <p className="fi-best-notes">{p.notes}</p>
-              <p className="fi-stars" aria-label="Rated 5 out of 5">&#9733;&#9733;&#9733;&#9733;&#9733;</p>
-              <div className="fi-row"><strong>${p.price}.00</strong><button onClick={(e) => { e.stopPropagation(); add(p); }}>ADD TO CART</button></div>
+              <p>{p.notes}</p>
+              <div className="fi-row"><strong>${p.price}</strong><button onClick={(e) => { e.stopPropagation(); add(p); }}>Add to bag</button></div>
             </article>
           ))}
         </div>

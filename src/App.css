@@ -217,11 +217,6 @@
 .fi-best { max-width: 1100px; margin: 0 auto; padding: 40px 20px 56px; text-align: center; }
 .fi-best h2 { font-family: Georgia, serif; font-weight: normal; font-size: 30px; letter-spacing: .14em; margin: 0 0 8px; }
 .fi-best-grid { text-align: left; }
-.fi-best-card h3 { font-size: 16px; }
-.fi-best-brand { color: #888 !important; font-size: 12px !important; }
-.fi-best-notes { margin-top: 4px !important; }
-.fi-stars { color: #c9a86a; letter-spacing: 2px; font-size: 14px; margin-top: 8px !important; }
-.fi-best-card .fi-row button { background: none; border: 1px solid #111; color: #111; border-radius: 2px; letter-spacing: .08em; font-size: 12px; }
 .fi-story { display: grid; grid-template-columns: 1fr 1fr; }
 .fi-story-copy { background: #3a0f14; color: #f6efe6; padding: 64px 48px; }
 .fi-story-copy h2 { font-family: Georgia, serif; font-weight: normal; font-size: 40px; line-height: 1.15; margin: 14px 0; }
