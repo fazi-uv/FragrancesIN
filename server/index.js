@@ -7,6 +7,7 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
+const { sendOrderEmail } = require('./email');
 
 const app = express();
 app.use(cors());
@@ -75,14 +76,17 @@ app.delete('/api/products/:id', (req, res) => {
 });
 
 // Orders — checkout will post here later (Stripe / PayPal step).
-app.post('/api/orders', (req, res) => {
+// Every order also triggers one email to ORDER_EMAIL_TO (see email.js).
+// If email is not configured or fails, the order is still saved.
+app.post('/api/orders', async (req, res) => {
   const { items, total, customer } = req.body || {};
   if (!items || !items.length) return res.status(400).json({ error: 'items are required' });
   const orders = readJson(ORDERS_FILE, []);
   const order = { id: orders.length + 1, items, total: total || 0, customer: customer || {}, createdAt: new Date().toISOString(), status: 'new' };
   orders.push(order);
   writeJson(ORDERS_FILE, orders);
-  res.status(201).json(order);
+  const email = await sendOrderEmail(order);
+  res.status(201).json({ ...order, emailSent: email.sent, emailReason: email.reason || null });
 });
 
 app.get('/api/orders', (req, res) => {

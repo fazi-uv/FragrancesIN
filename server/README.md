@@ -37,6 +37,20 @@ Note: the JSON file database resets if Render restarts a free service
 with a fresh disk. For permanent storage, the next step is MongoDB Atlas
 (free) or Render Postgres — the API routes stay the same.
 
+## Order emails — one email per order
+
+`POST /api/orders` saves the order and then tries to email it to you.
+Set these Render environment variables (never put passwords in the repo):
+
+- `ORDER_EMAIL_TO` — the email that receives every order
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
+- `SMTP_FROM` — optional, defaults to `SMTP_USER`
+
+For Gmail: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, and use a Gmail
+App Password as `SMTP_PASS` (not your normal Gmail password).
+If email is not configured, orders are still saved and the response says
+`emailSent: false, emailReason: "email not configured"`.
+
 ## Next step
 
 Connect the React front end to this API: set the front end's API URL to
