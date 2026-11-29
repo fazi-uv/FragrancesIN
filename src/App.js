@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { products as localProducts } from './data/products';
+import Admin from './Admin';
 import './App.css';
 
 // Backend (Render) — products and orders come from here.
@@ -14,6 +15,13 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [filter, setFilter] = useState('All');
   const [orderMsg, setOrderMsg] = useState('');
+  const [admin, setAdmin] = useState(window.location.hash === '#admin');
+
+  useEffect(() => {
+    const onHash = () => setAdmin(window.location.hash === '#admin');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   useEffect(() => {
     fetch(`${API_URL}/api/products`)
@@ -25,6 +33,8 @@ export default function App() {
   const shown = filter === 'All' ? products : products.filter(p => p.tag === filter);
   const total = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
   const count = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
+
+  if (admin) return <Admin onBack={() => { window.location.hash = ''; setAdmin(false); }} />;
 
   const add = (p) => {
     setCart(c => {
@@ -121,7 +131,7 @@ export default function App() {
           )}
         </aside>
       )}
-      <footer className="fi-footer">© Fragrances In — fragrancesin.com</footer>
+      <footer className="fi-footer">© Fragrances In — fragrancesin.com · <a href="#admin">Admin</a></footer>
     </div>
   );
 }
