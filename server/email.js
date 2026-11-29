@@ -1,37 +1,52 @@
 // Order emails for Fragrances In.
-// Sends one email per order to ORDER_EMAIL_TO, using SMTP settings
-// from environment variables. If email is not configured, it logs
-// and skips — the order is still saved, never lost because of email.
+// Sends one email per order to ORDER_EMAIL_TO. Two ways out, tried in
+// this order: Resend's HTTPS API (RESEND_API_KEY + RESEND_FROM_EMAIL),
+// then SMTP (SMTP_HOST / SMTP_USER / SMTP_PASS). If neither is
+// configured, it logs and skips — the order is still saved, never
+// lost because of email.
 //
-// The SMTP provider is chosen ONLY by the Render environment
+// The SMTP fallback is chosen ONLY by the Render environment
 // variables below — no provider host or login is hardcoded here.
-// Switching provider = changing the env vars in Render, no code
-// change. Current provider: Brevo (free plan, 300 emails/day).
+// Switching SMTP provider = changing the env vars in Render, no code
+// change. Current provider: Resend (free tier, 3000 emails/month,
+// max 100/day) via its HTTPS API — SMTP is only the fallback.
 //
-// Render environment variables to set:
+// Render environment variables for the SMTP fallback:
 //   ORDER_EMAIL_TO   — your email, e.g. rajputfaraz086@gmail.com
-//   SMTP_HOST        — Brevo: smtp-relay.brevo.com
-//   SMTP_PORT        — Brevo: 587 (STARTTLS)
-//   SMTP_USER        — Brevo SMTP login, shown on the SMTP & API page
-//                      (looks like xxx@smtp-brevo.com — NOT your
-//                      Brevo account email, NOT the API key)
-//   SMTP_PASS        — Brevo SMTP key (starts with xsmtpsib-), made
-//                      under Settings > SMTP & API > SMTP tab >
-//                      "Generate SMTP key". NOT the Brevo API key and
-//                      NOT your Brevo account password. Enter it in
-//                      Render yourself — never paste it in chat.
+//   SMTP_HOST        — the SMTP host for that provider
+//   SMTP_PORT        — e.g. 587 (STARTTLS)
+//   SMTP_USER        — the SMTP login for that provider
+//   SMTP_PASS        — the SMTP password/key for that provider.
+//                      Enter it in Render yourself — never paste it
+//                      in chat.
 //   SMTP_FROM        — optional, the address the email appears from.
-//                      Brevo only sends from a verified sender, so
-//                      set this to an address you verified in Brevo
-//                      under Settings > Senders & IPs > Senders
-//                      (e.g. rajputfaraz086@gmail.com). Defaults to
-//                      SMTP_USER when not set.
+//                      Defaults to SMTP_USER when not set.
+//
+// Resend HTTPS API (preferred when set — one HTTPS call through the
+// official `resend` package, no outbound SMTP connection, so no
+// "Connection timeout" like the one seen in Render logs):
+//   RESEND_API_KEY   — Resend API key (starts with re_), made in the
+//                      Resend dashboard under API Keys. A send-only
+//                      key is enough. Enter it in Render yourself —
+//                      never paste it in chat.
+//   RESEND_FROM_EMAIL — the sender address, e.g. onboarding@resend.dev.
+//                      Until a domain is verified in Resend, its test
+//                      sender only delivers to the Resend account
+//                      owner's own email — the account is under
+//                      rajputfaraz086@gmail.com and every recipient
+//                      here is that same address, so this works for
+//                      now. A verified domain (FragrancesIn.com) is a
+//                      later step for customer-facing mail.
+// When RESEND_API_KEY is set, order / reset / contact emails go
+// through the Resend API. When it is not set, the SMTP variables
+// above are used exactly as before.
 //
 // Gmail also works with the same variables (SMTP_HOST=smtp.gmail.com,
 // SMTP_PORT=587, SMTP_PASS = a Gmail App Password, not your normal
-// Gmail password). SendGrid / Resend can also be used — they give
-// you an SMTP host, user and password in the same way.
+// Gmail password). SendGrid can also be used — it gives you an SMTP
+// host, user and password in the same way.
 const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
 // Email must never block an order or a password reset: SMTP can hang
 // for minutes when the host is slow or wrong, so every send is capped
@@ -58,17 +73,52 @@ function makeTransporter() {
   });
 }
 
-function isConfigured() {
+function isResendConfigured() {
+  return Boolean(process.env.RESEND_API_KEY);
+}
+
+function isSmtpConfigured() {
   return Boolean(process.env.ORDER_EMAIL_TO && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
+function isConfigured() {
+  // Either way out counts as configured: Resend's HTTPS API, or SMTP.
+  return isResendConfigured() || isSmtpConfigured();
+}
+
+// One send, two transports. Resend's HTTPS API first when its key is
+// set (no outbound SMTP connection, so it cannot hit the "Connection
+// timeout" seen in Render logs); otherwise the existing SMTP path.
+// `to`, `subject` and `text` are the same for both.
+async function deliver({ to, subject, text, replyTo }, label) {
+  if (isResendConfigured()) {
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { data, error } = await withTimeout(resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
+      to,
+      subject,
+      text,
+      ...(replyTo ? { replyTo } : {}),
+    }), EMAIL_TIMEOUT_MS, label);
+    if (error) throw new Error(`Resend: ${error.message || 'send failed'}`);
+    return data;
+  }
+  const transporter = makeTransporter();
+  return withTimeout(transporter.sendMail({
+    from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    to,
+    subject,
+    text,
+    ...(replyTo ? { replyTo } : {}),
+  }), EMAIL_TIMEOUT_MS, label);
+}
+
 async function sendOrderEmail(order) {
-  if (!isConfigured()) {
+  if (!isConfigured() || !process.env.ORDER_EMAIL_TO) {
     console.log(`Order #${order.id} saved — email skipped (ORDER_EMAIL_TO / SMTP not configured)`);
     return { sent: false, reason: 'email not configured' };
   }
   try {
-    const transporter = makeTransporter();
     const lines = (order.items || []).map(i => `- ${i.name || 'Product'} x${i.qty || 1} — $${(i.price || 0) * (i.qty || 1)}`).join('\n');
     const customer = order.customer || {};
     const text = [
@@ -83,12 +133,11 @@ async function sendOrderEmail(order) {
       ``,
       `Placed at: ${order.createdAt || ''}`,
     ].join('\n');
-    await withTimeout(transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    await deliver({
       to: process.env.ORDER_EMAIL_TO,
       subject: `New order #${order.id} — Fragrances In ($${order.total || 0})`,
       text,
-    }), EMAIL_TIMEOUT_MS, 'Order email');
+    }, 'Order email');
     console.log(`Order #${order.id} email sent to ${process.env.ORDER_EMAIL_TO}`);
     return { sent: true };
   } catch (err) {
@@ -102,9 +151,7 @@ async function sendResetEmail(to, link) {
     return { sent: false, reason: 'email not configured (set ORDER_EMAIL_TO, SMTP_HOST, SMTP_USER and SMTP_PASS in Render)' };
   }
   try {
-    const transporter = makeTransporter();
-    await withTimeout(transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    await deliver({
       to,
       subject: 'Reset your Fragrances In admin password',
       text: [
@@ -114,7 +161,7 @@ async function sendResetEmail(to, link) {
         '',
         'If you did not ask for this, ignore this email — your password has not changed.',
       ].join('\n'),
-    }), EMAIL_TIMEOUT_MS, 'Reset email');
+    }, 'Reset email');
     return { sent: true };
   } catch (err) {
     console.error('Reset email failed:', err.message);
@@ -123,13 +170,11 @@ async function sendResetEmail(to, link) {
 }
 
 async function sendContactEmail({ name, email, message }) {
-  if (!isConfigured()) {
+  if (!isConfigured() || !process.env.ORDER_EMAIL_TO) {
     return { sent: false, reason: 'email not configured (set ORDER_EMAIL_TO, SMTP_HOST, SMTP_USER and SMTP_PASS in Render)' };
   }
   try {
-    const transporter = makeTransporter();
-    await withTimeout(transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    await deliver({
       to: process.env.ORDER_EMAIL_TO,
       replyTo: email,
       subject: `Contact Us — message from ${name || email}`,
@@ -140,7 +185,7 @@ async function sendContactEmail({ name, email, message }) {
         ``,
         message || '',
       ].join('\n'),
-    }), EMAIL_TIMEOUT_MS, 'Contact email');
+    }, 'Contact email');
     console.log(`Contact message from ${email} sent to ${process.env.ORDER_EMAIL_TO}`);
     return { sent: true };
   } catch (err) {

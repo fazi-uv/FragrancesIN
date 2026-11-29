@@ -42,7 +42,8 @@ with a fresh disk. For permanent storage, the next step is MongoDB Atlas
 Admin writes need the password in the `x-admin-password` header:
 `POST/PUT/DELETE /api/products`, `POST /api/upload`, `GET /api/orders`.
 Set `ADMIN_PASSWORD` in Render (and `REACT_APP_ADMIN_PASSWORD` in Vercel
-to the same value). Default starter password is `fragrances-admin` — change it.
+to the same value). There is no default password in the code — if neither
+is set, no password will log in.
 Images: `POST /api/upload` (form field `image`, max 5 MB) returns
 `{ "url": "/uploads/<file>" }`, served at `/uploads/...`. On Render free
 plan the disk can reset on restart, so keep your originals.
@@ -50,28 +51,22 @@ plan the disk can reset on restart, so keep your originals.
 ## Order emails — one email per order
 
 `POST /api/orders` saves the order and then tries to email it to you.
-Set these Render environment variables (never put passwords in the repo):
+Set these Render environment variables (never put keys in the repo):
 
 - `ORDER_EMAIL_TO` — the email that receives every order
+- `RESEND_API_KEY` — Resend API key (starts with `re_`), made in the
+  Resend dashboard under API Keys. A send-only key is enough. Entered
+  in Render by the shop owner — never paste it in chat or in the repo.
+- `RESEND_FROM_EMAIL` — the sender address, e.g. `onboarding@resend.dev`.
+  Until a domain is verified in Resend, its test sender only delivers
+  to the Resend account owner's own email.
+
+Current provider — **Resend** (free tier, 3000 emails/month, max
+100/day) via its HTTPS API. If `RESEND_API_KEY` is not set, the
+backend falls back to SMTP with these variables:
+
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
 - `SMTP_FROM` — optional, defaults to `SMTP_USER`
-
-Current provider — **Brevo** (free plan, 300 emails/day). In Render
-set these five values (the SMTP key is entered in Render by the shop
-owner — never paste it in chat or in the repo):
-
-- `SMTP_HOST=smtp-relay.brevo.com`
-- `SMTP_PORT=587`
-- `SMTP_USER=` the SMTP **login** shown in Brevo under
-  **Settings > SMTP & API > SMTP tab** (looks like
-  `xxx@smtp-brevo.com` — it is not your Brevo account email)
-- `SMTP_PASS=` the SMTP **key** (starts with `xsmtpsib-`), made on the
-  same page with **Generate SMTP key**. This is not the Brevo API key
-  and not your Brevo account password.
-- `SMTP_FROM=` an address you verified in Brevo under
-  **Settings > Senders & IPs > Senders** (e.g. your own email) —
-  Brevo only sends from a verified sender.
-- `ORDER_EMAIL_TO=` the email that receives orders / contact messages.
 
 Gmail also works with the same variables (`SMTP_HOST=smtp.gmail.com`,
 `SMTP_PORT=587`, `SMTP_PASS` = a Gmail App Password, not your normal

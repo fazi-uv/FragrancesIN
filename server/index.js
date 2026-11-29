@@ -48,17 +48,17 @@ function readCollections() {
   return list.map(normCollection).filter(c => c.name);
 }
 
-// Admin password — change it in Render: ADMIN_PASSWORD=<your password>
-// Default is only a starter; set your own in Render and in Vercel
-// (REACT_APP_ADMIN_PASSWORD) to the same value.
+// Admin password — there is NO default password in the code.
+// Set ADMIN_PASSWORD in Render (and REACT_APP_ADMIN_PASSWORD in
+// Vercel to the same value) — that is the permanent password.
 // A password changed in the admin panel is stored in
 // server/data/settings.json and accepted alongside the env password.
 // Note: on the Render free plan the disk can reset on restart, so a
 // panel-changed password can be lost on restart — for a permanent
-// password, also set ADMIN_PASSWORD in Render and
+// password, set ADMIN_PASSWORD in Render and
 // REACT_APP_ADMIN_PASSWORD in Vercel to the same value.
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'fragrances-admin';
-if (!process.env.ADMIN_PASSWORD) console.log('Warning: using default ADMIN_PASSWORD — set ADMIN_PASSWORD in Render.');
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+if (!process.env.ADMIN_PASSWORD) console.log('Warning: ADMIN_PASSWORD is not set in Render — set it for a permanent admin password.');
 function readSettings() {
   try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); }
   catch { return {}; }

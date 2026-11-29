@@ -4,9 +4,10 @@ import { normalizeSections, newSectionId, CustomSectionsAt, AI_ANCHORS } from '.
 const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.com';
 // Admin password: set REACT_APP_ADMIN_PASSWORD in Vercel and
 // ADMIN_PASSWORD in Render to the same value to change it permanently.
-// A password changed in Settings is stored on the backend and works
-// alongside that env password (see server/index.js).
-const ADMIN_PASSWORD = process.env.REACT_APP_ADMIN_PASSWORD || 'fragrances-admin';
+// There is NO default password in the code — if neither is set,
+// no password will log in. A password changed in Settings is stored
+// on the backend and works alongside that env password (see server/index.js).
+const ADMIN_PASSWORD = process.env.REACT_APP_ADMIN_PASSWORD || '';
 const ADMIN_EMAIL = 'rajputfaraz086@gmail.com';
 
 const DEFAULT_THEME = {
