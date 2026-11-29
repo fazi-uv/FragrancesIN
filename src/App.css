@@ -156,6 +156,40 @@
 .fi-adm-main .fi-admin-form { max-width: 560px; }
 .fi-adm-main .fi-admin-form select { padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; background: #fff; }
 .fi-adm-main h2 { margin-top: 28px; }
+
+/* Orders page — one card per order (Dokani "All Order" layout,
+   restyled to the FI admin theme: cream, dark, gold, burgundy). */
+.fi-ord-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.fi-ord-head h2 { margin-top: 0; }
+.fi-ord-head > button { background: #3a0f14; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; font-size: 14px; font-weight: bold; }
+.fi-ord-tabs { display: flex; gap: 2px; flex-wrap: wrap; margin: 12px 0 4px; border-bottom: 1px solid #ece5da; }
+.fi-ord-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; cursor: pointer; font-size: 14px; color: #666; }
+.fi-ord-tabs button.active { color: #111; border-bottom-color: #3a0f14; font-weight: bold; }
+.fi-ord-head-row, .fi-ord-body { display: grid; grid-template-columns: 2fr 0.6fr 0.9fr 1fr 1.1fr; gap: 14px; align-items: start; }
+.fi-ord-head-row { padding: 8px 16px 0; color: #888; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.fi-ord-list { list-style: none; padding: 0; display: grid; gap: 14px; margin-top: 10px; }
+.fi-ord-card { background: #fff; border: 1px solid #ece5da; border-radius: 16px; padding: 14px 16px; }
+.fi-ord-top { display: flex; gap: 24px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px dashed #e5ddd0; font-size: 14px; color: #666; }
+.fi-ord-top strong { color: #111; }
+.fi-ord-body { padding-top: 12px; }
+.fi-ord-product { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.fi-ord-product > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fi-ord-product strong { font-size: 14px; }
+.fi-ord-product small { display: block; color: #888; font-size: 12px; }
+.fi-ord-price { font-size: 14px; }
+.fi-ord-pay { font-size: 14px; }
+.fi-ord-status small { display: block; color: #888; font-size: 12px; margin-top: 6px; }
+.fi-ord-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; }
+.fi-ord-badge.pending { background: #fdf3e0; color: #9a6b12; }
+.fi-ord-badge.processing { background: #e6f4ec; color: #1e7a46; }
+.fi-ord-badge.shipped { background: #e8eefc; color: #2f4fa3; }
+.fi-ord-badge.delivered { background: #e6f4ec; color: #1e7a46; }
+.fi-ord-badge.cancelled { background: #fdeaea; color: #a02020; }
+.fi-ord-actions { display: grid; gap: 8px; }
+.fi-ord-actions select { padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; background: #fff; }
+.fi-ord-actions button { padding: 8px 12px; border: 0; border-radius: 8px; background: #3a0f14; color: #fff; cursor: pointer; font-size: 14px; }
+.fi-ord-actions .fi-ord-cancel { background: #fff; color: #a02020; border: 1px solid #e0b0b0; }
+.fi-ord-actions .fi-ord-cancel:disabled { opacity: .45; cursor: default; }
 @media (max-width: 760px) {
   .fi-adm { flex-direction: column; }
   .fi-adm-side { width: 100%; height: auto; position: static; padding: 12px 0; }

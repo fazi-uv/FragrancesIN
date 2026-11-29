@@ -74,6 +74,23 @@ function imgSrc(image) {
 function norm(p) {
   return { ...p, status: p.status === 'Disabled' ? 'Disabled' : 'Available', stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0), category: p.category || '', serial: p.serial || '', collection: p.collection || '' };
 }
+// Order statuses. Older orders were stored with status 'new' —
+// those show as Pending, so nothing already saved looks status-less.
+const ORDER_STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+const ORDER_STATUS_NOTES = {
+  Pending: 'Needs processing',
+  Processing: 'Being prepared for shipping',
+  Shipped: 'On its way to the customer',
+  Delivered: 'Delivered to the customer',
+  Cancelled: 'Order cancelled',
+};
+function orderStatus(o) {
+  return ORDER_STATUSES.includes(o && o.status) ? o.status : 'Pending';
+}
+// Escape text for the print windows (label / invoice).
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 // Password field with a show/hide (eye) toggle. Each instance keeps its
 // own toggle state, so login and each Change Password field toggle
 // independently. Default is hidden (type=password).
@@ -253,6 +270,9 @@ export default function Admin({ onBack }) {
   const [colFilter, setColFilter] = useState('All');
   const [colUploading, setColUploading] = useState(false);
   const [orders, setOrders] = useState([]);
+  const [orderStatusFilter, setOrderStatusFilter] = useState('All');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderSort, setOrderSort] = useState('Newest');
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [uploading, setUploading] = useState(false);
@@ -320,6 +340,70 @@ export default function Admin({ onBack }) {
     } else setPwErr('Wrong password. Try again.');
   };
   const logout = () => { sessionStorage.removeItem('fi-admin'); sessionStorage.removeItem('fi-admin-pw'); setAuthed(false); setPw(''); };
+
+  // Change an order's status — saves immediately via PUT
+  // /api/orders/:id. Updates the list straight away, and rolls back
+  // if the save fails.
+  const updateOrderStatus = async (order, status) => {
+    const prev = orderStatus(order);
+    if (status === prev) return;
+    setOrders(list => list.map(o => (o.id === order.id ? { ...o, status } : o)));
+    try {
+      const res = await fetch(`${API_URL}/api/orders/${order.id}`, {
+        method: 'PUT',
+        headers: { ...headers(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error('update failed');
+      const updated = await res.json();
+      setOrders(list => list.map(o => (o.id === order.id ? { ...o, status: orderStatus(updated) } : o)));
+    } catch {
+      setOrders(list => list.map(o => (o.id === order.id ? { ...o, status: prev } : o)));
+      setMsg('Could not update the order status. Try again.');
+    }
+  };
+
+  const cancelOrder = (order) => {
+    const st = orderStatus(order);
+    if (st === 'Cancelled' || st === 'Delivered') return;
+    if (!window.confirm(`Cancel Order #${order.id}?`)) return;
+    updateOrderStatus(order, 'Cancelled');
+  };
+
+  // Download the currently shown orders as a CSV file.
+  const exportOrdersCSV = () => {
+    const rows = [['Order ID', 'Date', 'Customer', 'Email', 'Phone', 'Address', 'Items', 'Total', 'Payment', 'Status']];
+    for (const o of visibleOrders) {
+      rows.push([o.id, new Date(o.createdAt).toLocaleString(), o.customer?.name || '', o.customer?.email || '', o.customer?.phone || '', o.customer?.address || '', (o.items || []).map(i => `${i.name} x${i.qty || 1}`).join('; '), o.total, 'Cash on Delivery', orderStatus(o)]);
+    }
+    const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fragrances-in-orders.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  // Print a document (shipping label / invoice) in a new window,
+  // using only this order's real data.
+  const printDoc = (title, body) => {
+    const w = window.open('', '_blank', 'width=700,height=800');
+    if (!w) return;
+    w.document.write(`<!doctype html><html><head><title>${esc(title)}</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h1{font-size:20px;margin-bottom:4px}p{margin:4px 0}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border:1px solid #ddd;padding:8px;text-align:left}</style></head><body>${body}</body></html>`);
+    w.document.close();
+    w.focus();
+    w.print();
+  };
+  const printLabel = (o) => {
+    const c = o.customer || {};
+    printDoc(`Shipping label — Order #${o.id}`, `<h1>Fragrances In — Shipping Label</h1><p><strong>Order #${o.id}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Ship to:</strong><br>${esc(c.name || '-')}<br>${esc(c.address || '')}<br>${esc(c.phone || '')}<br>${esc(c.email || '')}</p><p><strong>Items:</strong><br>${(o.items || []).map(i => esc(`${i.name} x${i.qty || 1}`)).join('<br>') || '-'}</p><p><strong>Total:</strong> $${o.total} — Cash on Delivery</p>`);
+  };
+  const printInvoice = (o) => {
+    const c = o.customer || {};
+    const rows = (o.items || []).map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty || 1}</td><td>$${i.price}</td><td>$${(Number(i.price) || 0) * (i.qty || 1)}</td></tr>`).join('');
+    printDoc(`Invoice — Order #${o.id}`, `<h1>Fragrances In — Invoice</h1><p><strong>Order #${o.id}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Bill to:</strong> ${esc(c.name || '-')} — ${esc(c.email || '')} ${esc(c.phone || '')}<br>${esc(c.address || '')}</p><table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p><strong>Total: $${o.total}</strong></p><p>Payment: Cash on Delivery — Status: ${esc(orderStatus(o))}</p>`);
+  };
 
   const uploadImage = async (file) => {
     if (!file) return;
@@ -895,6 +979,21 @@ export default function Admin({ onBack }) {
     return true;
   });
   const lowStock = products.filter(p => (p.stock ?? 0) <= 5);
+  const orderCounts = ORDER_STATUSES.reduce((acc, s) => { acc[s] = orders.filter(o => orderStatus(o) === s).length; return acc; }, {});
+  const visibleOrders = [...orders]
+    .filter(o => orderStatusFilter === 'All' || orderStatus(o) === orderStatusFilter)
+    .filter(o => {
+      if (!orderSearch.trim()) return true;
+      const q = orderSearch.trim().toLowerCase();
+      return String(o.id).includes(q)
+        || (o.customer?.name || '').toLowerCase().includes(q)
+        || orderStatus(o).toLowerCase().includes(q);
+    })
+    .sort((a, b) => {
+      const da = new Date(a.createdAt).getTime() || 0;
+      const db = new Date(b.createdAt).getTime() || 0;
+      return orderSort === 'Oldest' ? da - db : db - da;
+    });
   // Sales graph data — real orders only, last 7 days (local dates).
   // No invented data: with 0 orders every bar is 0.
   const graphDays = (() => {
@@ -976,7 +1075,7 @@ export default function Admin({ onBack }) {
             <h2>Latest orders</h2>
             {orders.length === 0 ? <p>No orders yet. When a customer checks out, it appears here and an email goes to rajputfaraz086@gmail.com (once email is set up in Render).</p> : (
               <ul className="fi-admin-list">{orders.slice(-5).reverse().map(o => (
-                <li key={o.id}>Order #{o.id} — ${o.total} — {new Date(o.createdAt).toLocaleString()} — {(o.items || []).map(i => `${i.name} x${i.qty || 1}`).join(', ')}</li>
+                <li key={o.id}>Order #{o.id} — ${o.total} — {new Date(o.createdAt).toLocaleString()} — {orderStatus(o)} — {(o.items || []).map(i => `${i.name} x${i.qty || 1}`).join(', ')}</li>
               ))}</ul>
             )}
             <button onClick={() => { setForm(EMPTY_FORM); setTab('add'); }}>+ Add a product</button>
@@ -985,12 +1084,68 @@ export default function Admin({ onBack }) {
 
         {tab === 'orders' && (
           <div>
-            <h2>All orders ({orders.length})</h2>
-            <button onClick={load}>Refresh</button>
-            {orders.length === 0 ? <p>No orders yet.</p> : (
-              <ul className="fi-admin-list">{[...orders].reverse().map(o => (
-                <li key={o.id}><strong>Order #{o.id}</strong> — ${o.total} — {new Date(o.createdAt).toLocaleString()}<br />{(o.items || []).map(i => `${i.name} x${i.qty || 1} ($${i.price})`).join(', ')}<br />Customer: {o.customer?.name || '-'} {o.customer?.email || ''} {o.customer?.phone || ''} {o.customer?.address || ''}</li>
-              ))}</ul>
+            <div className="fi-ord-head">
+              <div>
+                <h2>All orders ({orders.length})</h2>
+                <p className="fi-note">Check all orders at a single place. It is easy to manage.</p>
+              </div>
+              <button onClick={exportOrdersCSV}>Export Order List</button>
+            </div>
+            <div className="fi-ord-tabs">
+              {['All', ...ORDER_STATUSES].map(s => (
+                <button key={s} className={orderStatusFilter === s ? 'active' : ''} onClick={() => setOrderStatusFilter(s)}>
+                  {s === 'All' ? 'All orders' : s} ({s === 'All' ? orders.length : orderCounts[s] || 0})
+                </button>
+              ))}
+            </div>
+            <div className="fi-adm-filters">
+              <input placeholder="Search by ID, name, status" value={orderSearch} onChange={e => setOrderSearch(e.target.value)} />
+              <select value={orderSort} onChange={e => setOrderSort(e.target.value)} aria-label="Sort orders">
+                <option value="Newest">Sort By: New Order</option>
+                <option value="Oldest">Sort By: Oldest Order</option>
+              </select>
+              <button onClick={load}>Refresh</button>
+            </div>
+            {msg && <p>{msg}</p>}
+            {orders.length === 0 ? <p>No orders yet.</p> : visibleOrders.length === 0 ? <p>No orders match this search or status.</p> : (
+              <div>
+                <div className="fi-ord-head-row"><span>Product</span><span>Price</span><span>Payment</span><span>Status</span><span>Action</span></div>
+                <ul className="fi-ord-list">{visibleOrders.map(o => {
+                  const first = (o.items || [])[0];
+                  const prod = first ? products.find(p => p.name === first.name) : null;
+                  const canCancel = orderStatus(o) !== 'Cancelled' && orderStatus(o) !== 'Delivered';
+                  return (
+                    <li key={o.id} className="fi-ord-card">
+                      <div className="fi-ord-top">
+                        <span>Customer: <strong>{o.customer?.name || '-'}</strong></span>
+                        <span>Date of Order: <strong>{new Date(o.createdAt).toLocaleDateString()}</strong></span>
+                        <span>Order ID: <strong>#{o.id}</strong></span>
+                      </div>
+                      <div className="fi-ord-body">
+                        <div className="fi-ord-product">
+                          {prod && prod.image ? <img className="fi-admin-thumb" src={imgSrc(prod.image)} alt="" /> : <span className="fi-adm-swatch" style={{ background: (prod && prod.shade) || '#111' }}>FI</span>}
+                          <span>
+                            {(o.items || []).map((i, ix) => <span key={ix}><strong>{i.name}</strong><small>Quantity: {i.qty || 1}</small></span>)}
+                            <small>{o.customer?.email || ''}{o.customer?.phone ? ` • ${o.customer.phone}` : ''}{o.customer?.address ? ` • ${o.customer.address}` : ''}</small>
+                          </span>
+                        </div>
+                        <div className="fi-ord-price"><strong>${o.total}</strong></div>
+                        <div className="fi-ord-pay">Cash on Delivery</div>
+                        <div className="fi-ord-status">
+                          <span className={`fi-ord-badge ${orderStatus(o).toLowerCase()}`}>{orderStatus(o)}</span>
+                          <small>{ORDER_STATUS_NOTES[orderStatus(o)]}</small>
+                        </div>
+                        <div className="fi-ord-actions">
+                          <select value={orderStatus(o)} onChange={e => updateOrderStatus(o, e.target.value)} aria-label={`Status for order ${o.id}`}>{ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select>
+                          <button onClick={() => printLabel(o)}>Print Label</button>
+                          <button onClick={() => printInvoice(o)}>Invoice</button>
+                          <button className="fi-ord-cancel" disabled={!canCancel} onClick={() => cancelOrder(o)}>Cancel Order</button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}</ul>
+              </div>
             )}
           </div>
         )}
