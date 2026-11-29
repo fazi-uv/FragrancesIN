@@ -65,27 +65,37 @@ function PwField({ value, onChange, placeholder, autoComplete, label, autoFocus 
 const EMPTY_FORM = { id: null, name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '', stock: '', category: '', status: 'Available', serial: '' };
 
 const PREVIEW_ICONS = ['\uD83D\uDE9A', '\u2713', '\u25C6', '\u21BB'];
-// Live homepage preview for the Theme Editor. Renders the real home
-// sections (hero, trust strip, Best Sellers, story, subscribe, footer)
-// from the DRAFT theme, so it updates instantly as the user types —
-// before anything is saved. Preview-only: its buttons and links do
+// Live homepage preview for the Theme Editor — and the editor itself.
+// Click-to-edit: in the admin Theme tab every text and image in this
+// preview is clickable. Clicking one opens a small editor panel anchored
+// to that element (no side bar); typing there updates the draft theme
+// instantly in the preview. Preview-only: its buttons and links do
 // nothing (no navigation, nothing added to a bag).
-function ThemePreview({ theme, products }) {
+function ThemePreview({ theme, products, editable, selected, onPick }) {
   const visible = (products || []).filter(p => p.status !== 'Disabled');
   const best = visible.slice(0, 4);
   const colors = theme.colors || {};
+  // Props for a clickable, editable element. Spreads after className;
+  // none of the tagged elements has its own inline style, so the
+  // selected outline here cannot clobber one.
+  const pick = (key) => editable ? {
+    onClick: (e) => { e.stopPropagation(); onPick(key, e); },
+    'data-edit': key,
+    title: 'Click to edit',
+    style: selected === key ? { outline: '3px solid #2563eb', outlineOffset: '3px', borderRadius: '4px' } : undefined,
+  } : {};
   return (
     <div className="fi fi-theme-live" style={{ '--fi-primary': colors.primary, '--fi-cream': colors.cream, '--fi-gold': colors.gold, '--fi-button': colors.button }}>
       <div className="fi-topbar"><span>FREE SHIPPING ON ORDERS OVER $50</span></div>
       <div className="fi-theme-live-head"><span>Home&nbsp;&nbsp;Shop&nbsp;&nbsp;Collection&nbsp;&nbsp;About</span><span className="fi-mark">FI</span><span>Verify Product</span></div>
-      <section className="fi-hero fi-hero-new">
+      <section className="fi-hero fi-hero-new" {...pick('colors')}>
         <div className="fi-hero-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>
-          <h1>{theme.heroHeadline}<br /><em>{theme.heroHeadlineEm}</em></h1>
-          <p className="fi-sub">{theme.heroSubtext}</p>
-          <span className="fi-cta">{theme.heroButtonText}</span>
+          <h1 {...pick('heroHeadline')}>{theme.heroHeadline}<br /><em>{theme.heroHeadlineEm}</em></h1>
+          <p className="fi-sub" {...pick('heroSubtext')}>{theme.heroSubtext}</p>
+          <span className="fi-cta" {...pick('heroButtonText')}>{theme.heroButtonText}</span>
         </div>
-        <div className="fi-hero-visual" aria-hidden="true">
+        <div className="fi-hero-visual" aria-hidden="true" {...pick('heroImage')}>
           {theme.heroImage ? (
             <img className="fi-hero-img" src={imgSrc(theme.heroImage)} alt="" />
           ) : (
@@ -102,14 +112,14 @@ function ThemePreview({ theme, products }) {
       </section>
       <section className="fi-trust" aria-label="Why shop with us">
         {theme.trust.map((t, i) => (
-          <div key={i}><span className="fi-trust-ic">{PREVIEW_ICONS[i] || '\u2713'}</span><strong>{t.title}</strong><span>{t.sub}</span></div>
+          <div key={i} {...pick(`trust:${i}`)}><span className="fi-trust-ic">{PREVIEW_ICONS[i] || '\u2713'}</span><strong>{t.title}</strong><span>{t.sub}</span></div>
         ))}
       </section>
       <section className="fi-best">
-        <h2>{theme.bestHeading}</h2>
+        <h2 {...pick('bestHeading')}>{theme.bestHeading}</h2>
         <div className="fi-grid">
           {best.map(p => (
-            <article key={p.id} className="fi-card">
+            <article key={p.id} className="fi-card" {...pick('product')}>
               {p.image ? (
                 <div className="fi-photo"><img src={imgSrc(p.image)} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
               ) : (
@@ -123,13 +133,13 @@ function ThemePreview({ theme, products }) {
         </div>
       </section>
       <section className="fi-story">
-        <div className="fi-story-copy">
+        <div className="fi-story-copy" {...pick('colors')}>
           <p className="fi-eyebrow">FRAGRANCES IN</p>
-          <h2>{theme.storyHeading}</h2>
-          <p>{theme.storyText}</p>
+          <h2 {...pick('storyHeading')}>{theme.storyHeading}</h2>
+          <p {...pick('storyText')}>{theme.storyText}</p>
           <span className="fi-cta fi-cta-light">ABOUT US &rarr;</span>
         </div>
-        <div className="fi-story-visual" aria-hidden="true">
+        <div className="fi-story-visual" aria-hidden="true" {...pick('storyImage')}>
           {theme.storyImage ? (
             <img className="fi-story-img" src={imgSrc(theme.storyImage)} alt="" />
           ) : (
@@ -142,12 +152,12 @@ function ThemePreview({ theme, products }) {
       </section>
       <section className="fi-subscribe">
         <div>
-          <p className="fi-eyebrow">{theme.subscribeEyebrow}</p>
-          <h2>{theme.subscribeHeading}</h2>
+          <p className="fi-eyebrow" {...pick('subscribeEyebrow')}>{theme.subscribeEyebrow}</p>
+          <h2 {...pick('subscribeHeading')}>{theme.subscribeHeading}</h2>
         </div>
         <form className="fi-subscribe-form" onSubmit={e => e.preventDefault()}>
           <input type="email" placeholder="Your email address" aria-label="Email address" />
-          <button type="submit">SUBSCRIBE</button>
+          <button type="submit" {...pick('colors')}>SUBSCRIBE</button>
         </form>
       </section>
       <footer className="fi-footer fi-footer-new">
@@ -155,7 +165,7 @@ function ThemePreview({ theme, products }) {
           <div className="fi-footer-brand"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
           <nav className="fi-footer-nav"><span>Home</span><span>Shop</span><span>Collection</span><span>About</span><span>Verify Product</span></nav>
         </div>
-        <div className="fi-footer-bottom"><span>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
+        <div className="fi-footer-bottom"><span {...pick('footerText')}>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
       </footer>
     </div>
   );
@@ -191,6 +201,9 @@ export default function Admin({ onBack }) {
   const [themeForm, setThemeForm] = useState(DEFAULT_THEME);
   const [themeMsg, setThemeMsg] = useState('');
   const [themeSaving, setThemeSaving] = useState(false);
+  // Click-to-edit: which preview element is being edited, and where its
+  // small editor panel sits on screen (anchored to the clicked element).
+  const [editPop, setEditPop] = useState(null);
   const [resetMsg, setResetMsg] = useState('');
   const [pwMsg, setPwMsg] = useState('');
   const importRef = useRef(null);
@@ -417,6 +430,67 @@ export default function Admin({ onBack }) {
   };
   const setColor = (key, value) => {
     setThemeForm(f => ({ ...f, colors: { ...f.colors, [key]: value } }));
+  };
+
+  // Click-to-edit: open the small editor panel next to the element the
+  // user clicked in the live preview. No side bar — the preview itself
+  // is the editor.
+  const pickTheme = (key, e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const w = 320;
+    const x = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8));
+    const y = Math.min(r.bottom + 8, Math.max(8, window.innerHeight - 300));
+    setEditPop({ key, x, y: Math.max(8, y) });
+  };
+  const EDIT_TITLES = {
+    heroHeadline: 'Hero headline', heroSubtext: 'Hero subtext', heroButtonText: 'Hero button text',
+    heroImage: 'Hero image', storyImage: 'Story image', bestHeading: 'Best Sellers heading',
+    storyHeading: 'Story heading', storyText: 'Story text', subscribeEyebrow: 'Subscribe — small heading',
+    subscribeHeading: 'Subscribe heading', footerText: 'Footer text', colors: 'Colours', product: 'Products',
+  };
+  const editPopTitle = (key) => key && key.startsWith('trust:') ? `Trust strip — item ${Number(key.split(':')[1]) + 1}` : (EDIT_TITLES[key] || 'Edit');
+  // Fields for the small editor panel, by clicked element. Typing here
+  // updates the draft theme, so the preview changes instantly.
+  const themePopFields = () => {
+    if (!editPop) return null;
+    const key = editPop.key;
+    if (key === 'heroHeadline') return (<>
+      <label>Headline (first line)<input autoFocus value={themeForm.heroHeadline} onChange={e => setThemeForm({ ...themeForm, heroHeadline: e.target.value })} /></label>
+      <label>Headline (second line, italic)<input value={themeForm.heroHeadlineEm} onChange={e => setThemeForm({ ...themeForm, heroHeadlineEm: e.target.value })} /></label>
+    </>);
+    if (key === 'heroSubtext') return (<label>Subtext<textarea autoFocus rows="3" value={themeForm.heroSubtext} onChange={e => setThemeForm({ ...themeForm, heroSubtext: e.target.value })} /></label>);
+    if (key === 'heroButtonText') return (<label>Button text<input autoFocus value={themeForm.heroButtonText} onChange={e => setThemeForm({ ...themeForm, heroButtonText: e.target.value })} /></label>);
+    if (key === 'heroImage' || key === 'storyImage') return (<>
+      <label>Upload a new image (max 5 MB)<input type="file" accept="image/*" onChange={e => { uploadThemeImage(e.target.files[0], key); e.target.value = ''; }} /></label>
+      <label>Or paste an image link<input value={themeForm[key]} onChange={e => setThemeForm({ ...themeForm, [key]: e.target.value })} placeholder="https://…" /></label>
+      {themeForm[key] && <><img className="fi-theme-preview" src={imgSrc(themeForm[key])} alt="Preview" /><button type="button" onClick={() => setThemeForm({ ...themeForm, [key]: '' })}>Remove image</button></>}
+      {!themeForm[key] && <p className="fi-note">No image set — the shop shows the bottle-on-silk / flower design.</p>}
+      <p className="fi-note">Images are uploaded or linked — this editor cannot generate AI images.</p>
+    </>);
+    if (key.startsWith('trust:')) {
+      const i = Number(key.split(':')[1]);
+      const t = themeForm.trust[i] || { title: '', sub: '' };
+      return (<>
+        <label>Title<input autoFocus value={t.title} onChange={e => setTrust(i, 'title', e.target.value)} /></label>
+        <label>Text<input value={t.sub} onChange={e => setTrust(i, 'sub', e.target.value)} /></label>
+      </>);
+    }
+    if (key === 'storyText' || key === 'subscribeHeading') return (<label>{editPopTitle(key)}<textarea autoFocus rows="3" value={themeForm[key]} onChange={e => setThemeForm({ ...themeForm, [key]: e.target.value })} /></label>);
+    if (key === 'bestHeading' || key === 'storyHeading' || key === 'subscribeEyebrow' || key === 'footerText') return (<label>{editPopTitle(key)}<input autoFocus value={themeForm[key]} onChange={e => setThemeForm({ ...themeForm, [key]: e.target.value })} /></label>);
+    if (key === 'colors') return (<>
+      {[['primary', 'Primary — burgundy (top bar, hero, story, footer)'], ['cream', 'Cream background'], ['gold', 'Gold accent'], ['button', 'Button colour (Subscribe button)']].map(([k, label]) => (
+        <div key={k} className="fi-theme-row">
+          <label>{label}</label>
+          <input type="color" value={themeForm.colors[k]} onChange={e => setColor(k, e.target.value)} aria-label={label} />
+          <input type="text" value={themeForm.colors[k]} onChange={e => setColor(k, e.target.value)} aria-label={`${label} hex value`} />
+        </div>
+      ))}
+    </>);
+    if (key === 'product') return (<>
+      <p>Products are edited in the <strong>All Products</strong> tab — name, price, stock, photo and serial number. Their card style stays the same.</p>
+      <button type="button" onClick={() => { setEditPop(null); setTab('products'); }}>Go to All Products</button>
+    </>);
+    return null;
   };
 
   const changePassword = async (e) => {
@@ -670,71 +744,28 @@ export default function Admin({ onBack }) {
         )}
 
         {tab === 'theme' && (
-          <div>
-            <h2>Theme Editor</h2>
-            <p>Change how the shop looks — no code needed. The live preview on the right updates as you type, so you can see it before saving. Press Save Theme to make it live on the real shop.</p>
-            <p className="fi-note">Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. A permanent database is a later step. Images: upload a photo or paste a link below. This editor cannot generate AI images — there is no image-generation service connected.</p>
-            <div className="fi-theme-editor">
-            <form className="fi-admin-form fi-theme-controls" onSubmit={saveTheme}>
-            <h2>Hero</h2>
-              <label>Headline (first line)<input value={themeForm.heroHeadline} onChange={e => setThemeForm({ ...themeForm, heroHeadline: e.target.value })} /></label>
-              <label>Headline (second line, italic)<input value={themeForm.heroHeadlineEm} onChange={e => setThemeForm({ ...themeForm, heroHeadlineEm: e.target.value })} /></label>
-              <label>Subtext<textarea rows="2" value={themeForm.heroSubtext} onChange={e => setThemeForm({ ...themeForm, heroSubtext: e.target.value })} /></label>
-              <label>Button text<input value={themeForm.heroButtonText} onChange={e => setThemeForm({ ...themeForm, heroButtonText: e.target.value })} /></label>
-              <label>Hero image — upload (max 5 MB)
-                <input type="file" accept="image/*" onChange={e => uploadThemeImage(e.target.files[0], 'heroImage')} />
-              </label>
-              <input placeholder="Or paste a hero image link (https://…)" value={themeForm.heroImage} onChange={e => setThemeForm({ ...themeForm, heroImage: e.target.value })} />
-              {themeForm.heroImage && <img className="fi-theme-preview" src={imgSrc(themeForm.heroImage)} alt="Hero preview" />}
-              {!themeForm.heroImage && <p className="fi-note">No hero image set — the shop shows the bottle-on-silk design.</p>}
-              <h2>Trust strip</h2>
-              {themeForm.trust.map((t, i) => (
-                <div key={i} className="fi-theme-row">
-                  <label>Item {i + 1} title<input value={t.title} onChange={e => setTrust(i, 'title', e.target.value)} /></label>
-                  <label>Item {i + 1} text<input value={t.sub} onChange={e => setTrust(i, 'sub', e.target.value)} /></label>
-                </div>
-              ))}
-              <h2>Best Sellers</h2>
-              <label>Heading<input value={themeForm.bestHeading} onChange={e => setThemeForm({ ...themeForm, bestHeading: e.target.value })} /></label>
-              <h2>Story — “More than a fragrance”</h2>
-              <label>Heading<input value={themeForm.storyHeading} onChange={e => setThemeForm({ ...themeForm, storyHeading: e.target.value })} /></label>
-              <label>Text<textarea rows="3" value={themeForm.storyText} onChange={e => setThemeForm({ ...themeForm, storyText: e.target.value })} /></label>
-              <label>Story image — upload (max 5 MB)
-                <input type="file" accept="image/*" onChange={e => uploadThemeImage(e.target.files[0], 'storyImage')} />
-              </label>
-              <input placeholder="Or paste a story image link (https://…)" value={themeForm.storyImage} onChange={e => setThemeForm({ ...themeForm, storyImage: e.target.value })} />
-              {themeForm.storyImage && <img className="fi-theme-preview" src={imgSrc(themeForm.storyImage)} alt="Story preview" />}
-              {!themeForm.storyImage && <p className="fi-note">No story image set — the shop shows the flower-on-fabric design.</p>}
-              <h2>Subscribe</h2>
-              <label>Small heading<input value={themeForm.subscribeEyebrow} onChange={e => setThemeForm({ ...themeForm, subscribeEyebrow: e.target.value })} /></label>
-              <label>Heading<textarea rows="2" value={themeForm.subscribeHeading} onChange={e => setThemeForm({ ...themeForm, subscribeHeading: e.target.value })} /></label>
-              <h2>Colours</h2>
-              {[
-                ['primary', 'Primary — burgundy (top bar, hero, story, footer)'],
-                ['cream', 'Cream background (page, trust strip, hero button)'],
-                ['gold', 'Gold accent (headings, marks)'],
-                ['button', 'Button colour (Subscribe button)'],
-              ].map(([key, label]) => (
-                <div key={key} className="fi-theme-row">
-                  <label>{label}</label>
-                  <input type="color" value={themeForm.colors[key]} onChange={e => setColor(key, e.target.value)} aria-label={label} />
-                  <input type="text" value={themeForm.colors[key]} onChange={e => setColor(key, e.target.value)} aria-label={`${label} hex value`} />
-                </div>
-              ))}
-              <h2>Footer</h2>
-              <label>Footer text<input value={themeForm.footerText} onChange={e => setThemeForm({ ...themeForm, footerText: e.target.value })} /></label>
+          <div className="fi-clickedit" onClick={() => setEditPop(null)}>
+            <div className="fi-clickedit-bar">
+              <span><strong>Click any text or image to edit it</strong> — it changes right there in the preview.</span>
               <div className="fi-theme-actions">
-                <button type="submit" disabled={themeSaving}>{themeSaving ? 'Saving…' : 'Save Theme'}</button>
+                <button type="button" onClick={saveTheme} disabled={themeSaving}>{themeSaving ? 'Saving…' : 'Save Theme'}</button>
                 <button type="button" onClick={() => window.open('https://fragrancesin.vercel.app/', '_blank')}>Preview</button>
                 <button type="button" onClick={resetTheme}>Reset to Defaults</button>
+                <button type="button" onClick={() => { setEditPop(null); setTab('products'); }}>Done</button>
               </div>
-            </form>
-            <div className="fi-theme-preview-pane">
-              <p className="fi-note"><strong>Live preview</strong> — updates as you type. Preview only — press Save Theme to make it live on the shop.</p>
-              <ThemePreview theme={themeForm} products={products} />
             </div>
-          </div>
             {themeMsg && <p className="fi-admin-msg">{themeMsg}</p>}
+            <p className="fi-note">No side bar — click the headline, a trust item, an image, a heading or the coloured background in the preview below, and its settings open right there. Press Save Theme to make it live on the real shop. Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. Images: upload a photo or paste a link. This editor cannot generate AI images — there is no image-generation service connected.</p>
+            <div className="fi-theme-full" onClick={e => e.stopPropagation()}>
+              <ThemePreview theme={themeForm} products={products} editable selected={editPop ? editPop.key : ''} onPick={pickTheme} />
+            </div>
+            {editPop && (
+              <div className="fi-edit-pop" style={{ left: editPop.x, top: editPop.y }} onClick={e => e.stopPropagation()} role="dialog" aria-label={editPopTitle(editPop.key)}>
+                <div className="fi-edit-pop-head"><strong>{editPopTitle(editPop.key)}</strong><button type="button" onClick={() => setEditPop(null)} aria-label="Close editor">✕</button></div>
+                <div className="fi-admin-form fi-edit-pop-body">{themePopFields()}</div>
+                <button type="button" className="fi-edit-pop-done" onClick={() => setEditPop(null)}>Done</button>
+              </div>
+            )}
           </div>
         )}
 
