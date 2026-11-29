@@ -37,6 +37,7 @@ const DEFAULT_THEME = {
     { label: 'Collection', href: '#collection' },
     { label: 'About', href: '#about' },
     { label: 'Verify Product', href: '#verify' },
+    { label: 'Contact Us', href: '#contact' },
   ],
 };
 function mergeTheme(data) {
@@ -78,6 +79,11 @@ export default function App() {
   const [detailQty, setDetailQty] = useState(1);
   const [verify, setVerify] = useState(window.location.hash === '#verify');
   const [checkoutPage, setCheckoutPage] = useState(window.location.hash === '#checkout');
+  const [contactPage, setContactPage] = useState(window.location.hash === '#contact');
+  const [contact, setContact] = useState({ name: '', email: '', message: '' });
+  const [contactSending, setContactSending] = useState(false);
+  const [contactDone, setContactDone] = useState(false);
+  const [contactErr, setContactErr] = useState('');
   const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '', city: '', notes: '' });
   const [coErr, setCoErr] = useState('');
   const [coPlacing, setCoPlacing] = useState(false);
@@ -93,7 +99,9 @@ export default function App() {
       setAdmin((window.location.hash === '#admin' || window.location.hash.startsWith('#admin?')));
       setVerify(window.location.hash === '#verify');
       setCheckoutPage(window.location.hash === '#checkout');
+      setContactPage(window.location.hash === '#contact');
       if (window.location.hash === '#checkout') setPlacedOrder(null);
+      if (window.location.hash !== '#contact') { setContactDone(false); setContactErr(''); }
       if (window.location.hash !== '#verify') setVerifyResult(null);
       const m = window.location.hash.match(/^#product-(\d+)$/);
       setDetailId(m ? Number(m[1]) : null);
@@ -132,6 +140,33 @@ export default function App() {
     try { localStorage.setItem('fi-subscribe', subEmail); } catch {}
     setSubMsg('Thank you — you are on the list. We will email you about new arrivals and exclusive offers.');
     setSubEmail('');
+  };
+
+  // Contact Us — posts to /api/contact. The backend replies at once
+  // and sends the email in the background, so the form never hangs.
+  const doContact = async (e) => {
+    e.preventDefault();
+    setContactErr('');
+    if (!contact.name.trim()) { setContactErr('Please enter your name.'); return; }
+    if (!contact.email.includes('@')) { setContactErr('Please enter a valid email address.'); return; }
+    if (!contact.message.trim()) { setContactErr('Please write your message.'); return; }
+    setContactSending(true);
+    try {
+      const r = await fetch(`${API_URL}/api/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(contact),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'Could not send your message. Please try again.');
+      if (data.emailPending === false && data.reason) throw new Error(data.reason);
+      setContactDone(true);
+      setContact({ name: '', email: '', message: '' });
+    } catch (err) {
+      setContactErr(err.message || 'Could not send your message. Please try again.');
+    } finally {
+      setContactSending(false);
+    }
   };
 
   const visible = products.filter(p => p.status !== 'Disabled');
@@ -276,6 +311,30 @@ export default function App() {
         </section>
       )}
 
+      {!detail && contactPage && (
+        <section className="fi-verify">
+          <p className="fi-eyebrow">GET IN TOUCH</p>
+          <h1>Contact Us</h1>
+          <p>Have a question about a fragrance or your order? Send us a message — we will get back to you as soon as we can.</p>
+          <p className="fi-contact-email">Email us directly: <a href="mailto:rajputfaraz086@gmail.com">rajputfaraz086@gmail.com</a></p>
+          {contactDone ? (
+            <div className="fi-verify-result fi-verify-ok">
+              <strong>✓ Thank you — your message has been sent.</strong>
+              <p>We will reply to your email as soon as we can.</p>
+              <p><a href="#shop">Continue shopping →</a></p>
+            </div>
+          ) : (
+            <form className="fi-contact-form" onSubmit={doContact}>
+              <input placeholder="Your name *" value={contact.name} onChange={e => setContact({ ...contact, name: e.target.value })} aria-label="Your name" />
+              <input type="email" placeholder="Your email address *" value={contact.email} onChange={e => setContact({ ...contact, email: e.target.value })} aria-label="Your email address" />
+              <textarea placeholder="Your message *" rows="5" value={contact.message} onChange={e => setContact({ ...contact, message: e.target.value })} aria-label="Your message" />
+              {contactErr && <p className="fi-admin-err">{contactErr}</p>}
+              <button type="submit" disabled={contactSending}>{contactSending ? 'Sending…' : 'Send message'}</button>
+            </form>
+          )}
+        </section>
+      )}
+
       {!detail && checkoutPage && (
         <section className="fi-checkout-page">
           {!placedOrder && (<><p className="fi-eyebrow">FRAGRANCES IN</p><h1>Checkout</h1></>)}
@@ -292,7 +351,7 @@ export default function App() {
               <div className="fi-co-actions">
                 <a className="fi-cta" href="#shop">Continue shopping →</a>
               </div>
-              <p className="fi-note">Questions about your order? Check your email or contact the shop — your order number is #{placedOrder.id}.</p>
+              <p className="fi-note">Questions about your order? <a href="#contact">Contact us</a> — your order number is #{placedOrder.id}.</p>
             </div>
           ) : cart.length === 0 ? (
             <div className="fi-co-card fi-co-confirm">
@@ -338,7 +397,7 @@ export default function App() {
         </section>
       )}
 
-      {!detail && !verify && !checkoutPage && (<>
+      {!detail && !verify && !checkoutPage && !contactPage && (<>
       <section className="fi-hero fi-hero-new">
         <div className="fi-hero-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>

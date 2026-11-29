@@ -3,17 +3,34 @@
 // from environment variables. If email is not configured, it logs
 // and skips — the order is still saved, never lost because of email.
 //
-// Render environment variables to set:
-//   ORDER_EMAIL_TO   — your email, e.g. you@example.com
-//   SMTP_HOST        — e.g. smtp.gmail.com
-//   SMTP_PORT        — e.g. 587
-//   SMTP_USER        — your SMTP / Gmail address
-//   SMTP_PASS        — your SMTP password / Gmail App Password (never commit this)
-//   SMTP_FROM        — optional, defaults to SMTP_USER
+// The SMTP provider is chosen ONLY by the Render environment
+// variables below — no provider host or login is hardcoded here.
+// Switching provider = changing the env vars in Render, no code
+// change. Current provider: Brevo (free plan, 300 emails/day).
 //
-// Gmail note: use an App Password, not your normal Gmail password.
-// SendGrid / Resend can also be used — they give you an SMTP host,
-// user and password in the same way.
+// Render environment variables to set:
+//   ORDER_EMAIL_TO   — your email, e.g. rajputfaraz086@gmail.com
+//   SMTP_HOST        — Brevo: smtp-relay.brevo.com
+//   SMTP_PORT        — Brevo: 587 (STARTTLS)
+//   SMTP_USER        — Brevo SMTP login, shown on the SMTP & API page
+//                      (looks like xxx@smtp-brevo.com — NOT your
+//                      Brevo account email, NOT the API key)
+//   SMTP_PASS        — Brevo SMTP key (starts with xsmtpsib-), made
+//                      under Settings > SMTP & API > SMTP tab >
+//                      "Generate SMTP key". NOT the Brevo API key and
+//                      NOT your Brevo account password. Enter it in
+//                      Render yourself — never paste it in chat.
+//   SMTP_FROM        — optional, the address the email appears from.
+//                      Brevo only sends from a verified sender, so
+//                      set this to an address you verified in Brevo
+//                      under Settings > Senders & IPs > Senders
+//                      (e.g. rajputfaraz086@gmail.com). Defaults to
+//                      SMTP_USER when not set.
+//
+// Gmail also works with the same variables (SMTP_HOST=smtp.gmail.com,
+// SMTP_PORT=587, SMTP_PASS = a Gmail App Password, not your normal
+// Gmail password). SendGrid / Resend can also be used — they give
+// you an SMTP host, user and password in the same way.
 const nodemailer = require('nodemailer');
 
 // Email must never block an order or a password reset: SMTP can hang
@@ -105,4 +122,31 @@ async function sendResetEmail(to, link) {
   }
 }
 
-module.exports = { sendOrderEmail, sendResetEmail, isConfigured };
+async function sendContactEmail({ name, email, message }) {
+  if (!isConfigured()) {
+    return { sent: false, reason: 'email not configured (set ORDER_EMAIL_TO, SMTP_HOST, SMTP_USER and SMTP_PASS in Render)' };
+  }
+  try {
+    const transporter = makeTransporter();
+    await withTimeout(transporter.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to: process.env.ORDER_EMAIL_TO,
+      replyTo: email,
+      subject: `Contact Us — message from ${name || email}`,
+      text: [
+        `New Contact Us message — Fragrances In`,
+        ``,
+        `From: ${name || ''} <${email || ''}>`,
+        ``,
+        message || '',
+      ].join('\n'),
+    }), EMAIL_TIMEOUT_MS, 'Contact email');
+    console.log(`Contact message from ${email} sent to ${process.env.ORDER_EMAIL_TO}`);
+    return { sent: true };
+  } catch (err) {
+    console.error('Contact email failed:', err.message);
+    return { sent: false, reason: err.message };
+  }
+}
+
+module.exports = { sendOrderEmail, sendResetEmail, sendContactEmail, isConfigured };

@@ -182,6 +182,12 @@
 .fi-verify-ok { background: #e6f4ea; border: 1px solid #a3d9a5; }
 .fi-verify-bad { background: #fdecea; border: 1px solid #f5a3a3; }
 @media (max-width: 640px) { .fi-verify-form { flex-direction: column; } }
+.fi-contact-email { margin-top: 12px; }
+.fi-contact-email a { color: #3a0f14; font-weight: 600; }
+.fi-contact-form { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; text-align: left; }
+.fi-contact-form input, .fi-contact-form textarea { padding: 12px 14px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; font-family: inherit; }
+.fi-contact-form button { padding: 12px 20px; border: none; border-radius: 8px; background: #3a0f14; color: #fff; cursor: pointer; font-size: 15px; }
+.fi-contact-form button:disabled { opacity: 0.6; cursor: default; }
 
 /* Dashboard sales graph (last 7 days, real orders only) */
 .fi-graph { display: flex; align-items: stretch; gap: 10px; height: 150px; padding: 12px; background: #fff; border: 1px solid #eee; border-radius: 12px; }

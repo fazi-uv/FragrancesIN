@@ -37,6 +37,7 @@ const DEFAULT_THEME = {
     { label: 'Collection', href: '#collection' },
     { label: 'About', href: '#about' },
     { label: 'Verify Product', href: '#verify' },
+    { label: 'Contact Us', href: '#contact' },
   ],
 };
 function mergeTheme(data) {
@@ -185,7 +186,7 @@ function ThemePreview({ theme, products, editable, selected, onPick }) {
       <footer className="fi-footer fi-footer-new">
         <div className="fi-footer-top">
           <div className="fi-footer-brand"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
-          <nav className="fi-footer-nav"><span>Home</span><span>Shop</span><span>Collection</span><span>About</span><span>Verify Product</span></nav>
+          <nav className="fi-footer-nav"><span>Home</span><span>Shop</span><span>Collection</span><span>About</span><span>Verify Product</span><span>Contact Us</span></nav>
         </div>
         <div className="fi-footer-bottom"><span {...pick('footerText')}>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
       </footer>

@@ -56,8 +56,28 @@ Set these Render environment variables (never put passwords in the repo):
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
 - `SMTP_FROM` — optional, defaults to `SMTP_USER`
 
-For Gmail: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, and use a Gmail
-App Password as `SMTP_PASS` (not your normal Gmail password).
+Current provider — **Brevo** (free plan, 300 emails/day). In Render
+set these five values (the SMTP key is entered in Render by the shop
+owner — never paste it in chat or in the repo):
+
+- `SMTP_HOST=smtp-relay.brevo.com`
+- `SMTP_PORT=587`
+- `SMTP_USER=` the SMTP **login** shown in Brevo under
+  **Settings > SMTP & API > SMTP tab** (looks like
+  `xxx@smtp-brevo.com` — it is not your Brevo account email)
+- `SMTP_PASS=` the SMTP **key** (starts with `xsmtpsib-`), made on the
+  same page with **Generate SMTP key**. This is not the Brevo API key
+  and not your Brevo account password.
+- `SMTP_FROM=` an address you verified in Brevo under
+  **Settings > Senders & IPs > Senders** (e.g. your own email) —
+  Brevo only sends from a verified sender.
+- `ORDER_EMAIL_TO=` the email that receives orders / contact messages.
+
+Gmail also works with the same variables (`SMTP_HOST=smtp.gmail.com`,
+`SMTP_PORT=587`, `SMTP_PASS` = a Gmail App Password, not your normal
+Gmail password). No provider value is hardcoded in the code — the
+backend reads all of the above from the environment, so switching
+provider is only changing the Render env vars and redeploying.
 If email is not configured, orders are still saved and the response says
 `emailSent: false, emailReason: "email not configured"`.
 

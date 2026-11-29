@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const crypto = require('crypto');
-const { sendOrderEmail, sendResetEmail, isConfigured } = require('./email');
+const { sendOrderEmail, sendResetEmail, sendContactEmail, isConfigured } = require('./email');
 
 const app = express();
 app.use(cors());
@@ -244,6 +244,24 @@ app.post('/api/orders', (req, res) => {
 
 app.get('/api/orders', requireAdmin, (req, res) => {
   res.json(readJson(ORDERS_FILE, []));
+});
+
+// Contact Us — a customer message goes to the shop email
+// (ORDER_EMAIL_TO). Same rule as orders: reply immediately, send
+// the email in the background (capped at 15s inside email.js), so
+// the form never hangs on "Sending..." if SMTP is slow or wrong.
+app.post('/api/contact', (req, res) => {
+  const { name, email, message } = req.body || {};
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Please enter your name.' });
+  if (!email || !String(email).includes('@')) return res.status(400).json({ error: 'Please enter a valid email address.' });
+  if (!message || !String(message).trim()) return res.status(400).json({ error: 'Please write your message.' });
+  if (!isConfigured()) {
+    return res.json({ ok: true, emailSent: false, emailPending: false, reason: 'email not configured (set ORDER_EMAIL_TO, SMTP_HOST, SMTP_USER and SMTP_PASS in Render)' });
+  }
+  res.json({ ok: true, emailSent: false, emailPending: true, reason: null });
+  sendContactEmail({ name: String(name).trim(), email: String(email).trim(), message: String(message).trim() }).then(r => {
+    if (!r.sent) console.error('Contact email failed in background:', r.reason);
+  }).catch(err => console.error('Contact email failed in background:', err.message));
 });
 
 // Delete one order — admin-only. Lets the shop owner remove test
