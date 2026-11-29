@@ -64,6 +64,103 @@ function PwField({ value, onChange, placeholder, autoComplete, label, autoFocus 
 
 const EMPTY_FORM = { id: null, name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '', stock: '', category: '', status: 'Available', serial: '' };
 
+const PREVIEW_ICONS = ['\uD83D\uDE9A', '\u2713', '\u25C6', '\u21BB'];
+// Live homepage preview for the Theme Editor. Renders the real home
+// sections (hero, trust strip, Best Sellers, story, subscribe, footer)
+// from the DRAFT theme, so it updates instantly as the user types —
+// before anything is saved. Preview-only: its buttons and links do
+// nothing (no navigation, nothing added to a bag).
+function ThemePreview({ theme, products }) {
+  const visible = (products || []).filter(p => p.status !== 'Disabled');
+  const best = visible.slice(0, 4);
+  const colors = theme.colors || {};
+  return (
+    <div className="fi fi-theme-live" style={{ '--fi-primary': colors.primary, '--fi-cream': colors.cream, '--fi-gold': colors.gold, '--fi-button': colors.button }}>
+      <div className="fi-topbar"><span>FREE SHIPPING ON ORDERS OVER $50</span></div>
+      <div className="fi-theme-live-head"><span>Home&nbsp;&nbsp;Shop&nbsp;&nbsp;Collection&nbsp;&nbsp;About</span><span className="fi-mark">FI</span><span>Verify Product</span></div>
+      <section className="fi-hero fi-hero-new">
+        <div className="fi-hero-copy">
+          <p className="fi-eyebrow">FRAGRANCES IN</p>
+          <h1>{theme.heroHeadline}<br /><em>{theme.heroHeadlineEm}</em></h1>
+          <p className="fi-sub">{theme.heroSubtext}</p>
+          <span className="fi-cta">{theme.heroButtonText}</span>
+        </div>
+        <div className="fi-hero-visual" aria-hidden="true">
+          {theme.heroImage ? (
+            <img className="fi-hero-img" src={imgSrc(theme.heroImage)} alt="" />
+          ) : (
+            <>
+              <span className="fi-hero-flower">&#10047;</span>
+              <div className="fi-hero-bottle" style={{ background: best[0] ? best[0].shade : '#111111' }}>
+                <span className="fi-hero-cap" />
+                <span className="fi-hero-label"><strong>FI</strong>FRAGRANCES IN</span>
+              </div>
+              <span className="fi-hero-flower fi-hero-flower-2">&#10047;</span>
+            </>
+          )}
+        </div>
+      </section>
+      <section className="fi-trust" aria-label="Why shop with us">
+        {theme.trust.map((t, i) => (
+          <div key={i}><span className="fi-trust-ic">{PREVIEW_ICONS[i] || '\u2713'}</span><strong>{t.title}</strong><span>{t.sub}</span></div>
+        ))}
+      </section>
+      <section className="fi-best">
+        <h2>{theme.bestHeading}</h2>
+        <div className="fi-grid">
+          {best.map(p => (
+            <article key={p.id} className="fi-card">
+              {p.image ? (
+                <div className="fi-photo"><img src={imgSrc(p.image)} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
+              ) : (
+                <div className="fi-bottle" style={{ background: p.shade }}><span>FI</span>{p.tag && <em>{p.tag}</em>}</div>
+              )}
+              <h3>{p.name}</h3>
+              <p>{p.notes}</p>
+              <div className="fi-row"><strong>${p.price}</strong><button type="button" title="Preview only — does not add to the bag">Add to bag</button></div>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className="fi-story">
+        <div className="fi-story-copy">
+          <p className="fi-eyebrow">FRAGRANCES IN</p>
+          <h2>{theme.storyHeading}</h2>
+          <p>{theme.storyText}</p>
+          <span className="fi-cta fi-cta-light">ABOUT US &rarr;</span>
+        </div>
+        <div className="fi-story-visual" aria-hidden="true">
+          {theme.storyImage ? (
+            <img className="fi-story-img" src={imgSrc(theme.storyImage)} alt="" />
+          ) : (
+            <>
+              <span className="fi-hero-flower">&#10047;</span>
+              <div className="fi-story-silk" />
+            </>
+          )}
+        </div>
+      </section>
+      <section className="fi-subscribe">
+        <div>
+          <p className="fi-eyebrow">{theme.subscribeEyebrow}</p>
+          <h2>{theme.subscribeHeading}</h2>
+        </div>
+        <form className="fi-subscribe-form" onSubmit={e => e.preventDefault()}>
+          <input type="email" placeholder="Your email address" aria-label="Email address" />
+          <button type="submit">SUBSCRIBE</button>
+        </form>
+      </section>
+      <footer className="fi-footer fi-footer-new">
+        <div className="fi-footer-top">
+          <div className="fi-footer-brand"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
+          <nav className="fi-footer-nav"><span>Home</span><span>Shop</span><span>Collection</span><span>About</span><span>Verify Product</span></nav>
+        </div>
+        <div className="fi-footer-bottom"><span>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
+      </footer>
+    </div>
+  );
+}
+
 // Luxury admin panel, laid out like the reference screenshot:
 // dark sidebar on the left, top bar with search / filters / Create
 // Product, and a clean white products table (thumbnail + name, Status,
@@ -575,10 +672,11 @@ export default function Admin({ onBack }) {
         {tab === 'theme' && (
           <div>
             <h2>Theme Editor</h2>
-            <p>Change how the shop looks — no code needed. Press Save Theme when you are done, then Preview to see it.</p>
+            <p>Change how the shop looks — no code needed. The live preview on the right updates as you type, so you can see it before saving. Press Save Theme to make it live on the real shop.</p>
             <p className="fi-note">Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. A permanent database is a later step. Images: upload a photo or paste a link below. This editor cannot generate AI images — there is no image-generation service connected.</p>
+            <div className="fi-theme-editor">
+            <form className="fi-admin-form fi-theme-controls" onSubmit={saveTheme}>
             <h2>Hero</h2>
-            <form className="fi-admin-form" onSubmit={saveTheme}>
               <label>Headline (first line)<input value={themeForm.heroHeadline} onChange={e => setThemeForm({ ...themeForm, heroHeadline: e.target.value })} /></label>
               <label>Headline (second line, italic)<input value={themeForm.heroHeadlineEm} onChange={e => setThemeForm({ ...themeForm, heroHeadlineEm: e.target.value })} /></label>
               <label>Subtext<textarea rows="2" value={themeForm.heroSubtext} onChange={e => setThemeForm({ ...themeForm, heroSubtext: e.target.value })} /></label>
@@ -631,6 +729,11 @@ export default function Admin({ onBack }) {
                 <button type="button" onClick={resetTheme}>Reset to Defaults</button>
               </div>
             </form>
+            <div className="fi-theme-preview-pane">
+              <p className="fi-note"><strong>Live preview</strong> — updates as you type. Preview only — press Save Theme to make it live on the shop.</p>
+              <ThemePreview theme={themeForm} products={products} />
+            </div>
+          </div>
             {themeMsg && <p className="fi-admin-msg">{themeMsg}</p>}
           </div>
         )}

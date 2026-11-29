@@ -261,3 +261,29 @@
 .fi-theme-row input[type="text"] { width: 110px; }
 .fi-theme-preview { max-width: 260px; border-radius: 12px; margin-top: 8px; display: block; }
 .fi-theme-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+/* Theme Editor — split view: controls on the left, live homepage preview on the right */
+.fi-theme-editor { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 20px; align-items: start; }
+.fi-theme-controls { max-width: none !important; }
+.fi-theme-preview-pane { position: sticky; top: 16px; min-width: 0; }
+.fi-theme-live { border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background: #fff; }
+.fi-theme-live-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; background: #fff; border-bottom: 1px solid #e8e0d5; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.fi-theme-live-head .fi-mark { margin: 0; }
+.fi-theme-live .fi-hero-new { grid-template-columns: 1fr; padding: 36px 22px; gap: 20px; }
+.fi-theme-live .fi-hero-copy h1 { font-size: 36px; }
+.fi-theme-live .fi-hero-visual { min-height: 230px; }
+.fi-theme-live .fi-trust { padding: 18px 12px; }
+.fi-theme-live .fi-best { padding: 28px 14px 36px; }
+.fi-theme-live .fi-best h2 { font-size: 22px; }
+.fi-theme-live .fi-story { grid-template-columns: 1fr; }
+.fi-theme-live .fi-story-copy { padding: 32px 22px; }
+.fi-theme-live .fi-story-copy h2 { font-size: 28px; }
+.fi-theme-live .fi-subscribe { flex-direction: column; align-items: flex-start; padding: 28px 16px; }
+.fi-theme-live .fi-subscribe h2 { font-size: 20px; }
+.fi-theme-live .fi-footer-top { flex-direction: column; align-items: flex-start; }
+.fi-theme-live .fi-topbar { font-size: 10px; }
+@media (max-width: 900px) {
+  .fi-theme-editor { grid-template-columns: 1fr; }
+  .fi-theme-preview-pane { order: -1; position: static; }
+  .fi-theme-live .fi-trust { grid-template-columns: 1fr 1fr; }
+}
