@@ -17,14 +17,29 @@ app.use(express.json());
 const DB_NAME = process.env.DATABASE_NAME || 'Fragrance Database';
 const DB_FILE = path.join(__dirname, 'data', 'fragrance-database.json');
 const ORDERS_FILE = path.join(__dirname, 'data', 'orders.json');
+const SETTINGS_FILE = path.join(__dirname, 'data', 'settings.json');
 
 // Admin password — change it in Render: ADMIN_PASSWORD=<your password>
 // Default is only a starter; set your own in Render and in Vercel
 // (REACT_APP_ADMIN_PASSWORD) to the same value.
+// A password changed in the admin panel is stored in
+// server/data/settings.json and accepted alongside the env password.
+// Note: on the Render free plan the disk can reset on restart, so a
+// panel-changed password can be lost on restart — for a permanent
+// password, also set ADMIN_PASSWORD in Render and
+// REACT_APP_ADMIN_PASSWORD in Vercel to the same value.
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'fragrances-admin';
 if (!process.env.ADMIN_PASSWORD) console.log('Warning: using default ADMIN_PASSWORD — set ADMIN_PASSWORD in Render.');
+function storedAdminPassword() {
+  try { const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); return typeof s.adminPassword === 'string' && s.adminPassword ? s.adminPassword : null; }
+  catch { return null; }
+}
+function isAdminPassword(pw) {
+  if (!pw) return false;
+  return pw === ADMIN_PASSWORD || pw === storedAdminPassword();
+}
 function requireAdmin(req, res, next) {
-  if (req.headers['x-admin-password'] !== ADMIN_PASSWORD) return res.status(401).json({ error: 'Admin password required' });
+  if (!isAdminPassword(req.headers['x-admin-password'])) return res.status(401).json({ error: 'Admin password required' });
   next();
 }
 
@@ -55,34 +70,59 @@ function writeJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2));
 }
 
+// Normalise a product: every product the admin table shows has a
+// status ('Available' / 'Disabled'), a stock number and a category.
+function normProduct(p) {
+  return {
+    ...p,
+    status: p.status === 'Disabled' ? 'Disabled' : 'Available',
+    stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0),
+    category: p.category || '',
+  };
+}
+
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, database: DB_NAME, service: 'fragrances-in-server' });
 });
 
+// Change the admin password — admin-only. Verifies the current
+// password (env password or a previously panel-changed one), then
+// stores the new one in server/data/settings.json.
+app.post('/api/admin/password', requireAdmin, (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!isAdminPassword(currentPassword)) return res.status(401).json({ error: 'Current password is wrong' });
+  if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+    return res.status(400).json({ error: 'New password must be at least 6 characters' });
+  }
+  writeJson(SETTINGS_FILE, { adminPassword: newPassword });
+  res.json({ ok: true });
+});
+
 // Products — this is what the admin panel will use.
 app.get('/api/products', (req, res) => {
-  res.json(readJson(DB_FILE, []));
+  res.json(readJson(DB_FILE, []).map(normProduct));
 });
 
 app.get('/api/products/:id', (req, res) => {
   const products = readJson(DB_FILE, []);
   const p = products.find(x => String(x.id) === String(req.params.id));
   if (!p) return res.status(404).json({ error: 'Product not found' });
-  res.json(p);
+  res.json(normProduct(p));
 });
 
 // Add a product — paste name, price, notes here and it goes live
 // once the front end reads from this API. Admin-only.
 app.post('/api/products', requireAdmin, (req, res) => {
-  const { name, price, notes, tag, shade, image, description } = req.body || {};
+  const { name, price, notes, tag, shade, image, description, stock, category, status } = req.body || {};
   if (!name || price === undefined) {
     return res.status(400).json({ error: 'name and price are required' });
   }
   const products = readJson(DB_FILE, []);
-  const product = {
+  const product = normProduct({
     id: products.length ? Math.max(...products.map(p => p.id)) + 1 : 1,
-    name, price: Number(price), notes: notes || '', tag: tag || '', shade: shade || '#111111', image: image || '', description: description || ''
-  };
+    name, price: Number(price), notes: notes || '', tag: tag || '', shade: shade || '#111111', image: image || '', description: description || '',
+    stock, category, status,
+  });
   products.push(product);
   writeJson(DB_FILE, products);
   res.status(201).json(product);
@@ -92,7 +132,10 @@ app.put('/api/products/:id', requireAdmin, (req, res) => {
   const products = readJson(DB_FILE, []);
   const i = products.findIndex(x => String(x.id) === String(req.params.id));
   if (i === -1) return res.status(404).json({ error: 'Product not found' });
-  products[i] = { ...products[i], ...req.body, id: products[i].id };
+  const body = { ...req.body };
+  delete body.id;
+  if (body.price !== undefined) body.price = Number(body.price);
+  products[i] = normProduct({ ...products[i], ...body });
   writeJson(DB_FILE, products);
   res.json(products[i]);
 });

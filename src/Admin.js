@@ -1,43 +1,74 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.com';
 // Admin password: set REACT_APP_ADMIN_PASSWORD in Vercel and
-// ADMIN_PASSWORD in Render to the same value to change it.
+// ADMIN_PASSWORD in Render to the same value to change it permanently.
+// A password changed in Settings is stored on the backend and works
+// alongside that env password (see server/index.js).
 const ADMIN_PASSWORD = process.env.REACT_APP_ADMIN_PASSWORD || 'fragrances-admin';
 
 function imgSrc(image) {
   if (!image) return '';
   return image.startsWith('http') ? image : `${API_URL}${image}`;
 }
+function norm(p) {
+  return { ...p, status: p.status === 'Disabled' ? 'Disabled' : 'Available', stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0), category: p.category || '' };
+}
+const EMPTY_FORM = { id: null, name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '', stock: '', category: '', status: 'Available' };
 
-// Professional admin panel — password protected, separate sections:
-// Dashboard | Orders | Add Product | Products. Only the admin (you)
-// can open it; the shop itself stays public.
+// Luxury admin panel, laid out like the reference screenshot:
+// dark sidebar on the left, top bar with search / filters / Create
+// Product, and a clean white products table (thumbnail + name, Status,
+// Stock, Price). Only the admin can open it; the shop stays public.
 export default function Admin({ onBack }) {
   const [authed, setAuthed] = useState(sessionStorage.getItem('fi-admin') === '1');
   const [pw, setPw] = useState('');
   const [pwErr, setPwErr] = useState('');
-  const [tab, setTab] = useState('dashboard');
+  const [tab, setTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [msg, setMsg] = useState('');
-  const [form, setForm] = useState({ name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '' });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [uploading, setUploading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [selected, setSelected] = useState([]);
+  const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' });
+  const [pwMsg, setPwMsg] = useState('');
+  const importRef = useRef(null);
 
-  const headers = { 'x-admin-password': ADMIN_PASSWORD };
+  const headers = useCallback(() => ({ 'x-admin-password': sessionStorage.getItem('fi-admin-pw') || ADMIN_PASSWORD }), []);
+
   const load = useCallback(() => {
-    fetch(`${API_URL}/api/products`).then(r => r.json()).then(d => Array.isArray(d) && setProducts(d)).catch(() => {});
-    fetch(`${API_URL}/api/orders`, { headers }).then(r => r.json()).then(d => Array.isArray(d) && setOrders(d)).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    fetch(`${API_URL}/api/products`).then(r => r.json()).then(d => Array.isArray(d) && setProducts(d.map(norm))).catch(() => {});
+    fetch(`${API_URL}/api/orders`, { headers: headers() }).then(r => r.json()).then(d => Array.isArray(d) && setOrders(d)).catch(() => {});
+  }, [headers]);
   useEffect(() => { if (authed) load(); }, [authed, load]);
 
-  const login = (e) => {
+  const login = async (e) => {
     e.preventDefault();
-    if (pw === ADMIN_PASSWORD) { sessionStorage.setItem('fi-admin', '1'); setAuthed(true); setPwErr(''); }
-    else setPwErr('Wrong password. Try again.');
+    setPwErr('');
+    // Verify against the live backend first, so a password changed in
+    // Settings works. Fall back to the env password if the backend
+    // cannot be reached (Render free service asleep).
+    try {
+      const res = await fetch(`${API_URL}/api/orders`, { headers: { 'x-admin-password': pw } });
+      if (res.ok) {
+        sessionStorage.setItem('fi-admin', '1');
+        sessionStorage.setItem('fi-admin-pw', pw);
+        setAuthed(true);
+        return;
+      }
+      if (res.status === 401) { setPwErr('Wrong password. Try again.'); return; }
+    } catch { /* backend unreachable — fall through to local check */ }
+    if (pw === ADMIN_PASSWORD) {
+      sessionStorage.setItem('fi-admin', '1');
+      sessionStorage.setItem('fi-admin-pw', pw);
+      setAuthed(true);
+    } else setPwErr('Wrong password. Try again.');
   };
-  const logout = () => { sessionStorage.removeItem('fi-admin'); setAuthed(false); setPw(''); };
+  const logout = () => { sessionStorage.removeItem('fi-admin'); sessionStorage.removeItem('fi-admin-pw'); setAuthed(false); setPw(''); };
 
   const uploadImage = async (file) => {
     if (!file) return;
@@ -45,7 +76,7 @@ export default function Admin({ onBack }) {
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const res = await fetch(`${API_URL}/api/upload`, { method: 'POST', headers, body: fd });
+      const res = await fetch(`${API_URL}/api/upload`, { method: 'POST', headers: headers(), body: fd });
       if (!res.ok) throw new Error('Upload failed');
       const data = await res.json();
       setForm(f => ({ ...f, image: data.url }));
@@ -54,128 +85,294 @@ export default function Admin({ onBack }) {
     setUploading(false);
   };
 
-  const addProduct = async (e) => {
+  const saveProduct = async (e) => {
     e.preventDefault();
-    if (!form.name || !form.price) { setMsg('Name and price are required.'); return; }
+    if (!form.name || form.price === '') { setMsg('Name and price are required.'); return; }
     setMsg('Saving…');
+    const body = { name: form.name, price: Number(form.price), notes: form.notes, tag: form.tag, shade: form.shade, image: form.image, description: form.description, stock: form.stock === '' ? 0 : Number(form.stock), category: form.category, status: form.status };
     try {
-      const res = await fetch(`${API_URL}/api/products`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify({ name: form.name, price: Number(form.price), notes: form.notes, tag: form.tag, shade: form.shade, image: form.image, description: form.description }),
+      const isEdit = !!form.id;
+      const res = await fetch(isEdit ? `${API_URL}/api/products/${form.id}` : `${API_URL}/api/products`, {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers() },
+        body: JSON.stringify(body),
       });
-      if (res.status === 401) { setMsg('Password changed on the server? Log out and log in again with the new password.'); return; }
+      if (res.status === 401) { setMsg('Not authorised — log out and log in again with the current password.'); return; }
       if (!res.ok) throw new Error('Save failed');
       const p = await res.json();
-      setMsg(`"${p.name}" is live on the shop now.`);
-      setForm({ name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '' });
+      setMsg(isEdit ? `"${p.name}" updated.` : `"${p.name}" is live on the shop now.`);
+      setForm(EMPTY_FORM);
       load(); setTab('products');
     } catch { setMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
 
+  const editProduct = (p) => {
+    setForm({ id: p.id, name: p.name, price: String(p.price), notes: p.notes || '', tag: p.tag || '', shade: p.shade || '#111111', image: p.image || '', description: p.description || '', stock: String(p.stock ?? 0), category: p.category || '', status: p.status || 'Available' });
+    setMsg('');
+    setTab('add');
+    window.scrollTo(0, 0);
+  };
+
+  const toggleStatus = async (p) => {
+    const next = p.status === 'Disabled' ? 'Available' : 'Disabled';
+    const res = await fetch(`${API_URL}/api/products/${p.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers() }, body: JSON.stringify({ status: next }) });
+    if (!res.ok) { setMsg('Could not change status — try again.'); return; }
+    setMsg(`"${p.name}" is now ${next}.`);
+    load();
+  };
+
   const deleteProduct = async (id, name) => {
     if (!window.confirm(`Delete "${name}" from the shop?`)) return;
-    await fetch(`${API_URL}/api/products/${id}`, { method: 'DELETE', headers });
+    await fetch(`${API_URL}/api/products/${id}`, { method: 'DELETE', headers: headers() });
+    setSelected(s => s.filter(x => x !== id));
     load();
+  };
+
+  const deleteSelected = async () => {
+    if (!selected.length) return;
+    if (!window.confirm(`Delete ${selected.length} selected product(s)?`)) return;
+    await Promise.all(selected.map(id => fetch(`${API_URL}/api/products/${id}`, { method: 'DELETE', headers: headers() })));
+    setSelected([]);
+    load();
+  };
+
+  const exportCsv = () => {
+    const rows = [['Name', 'Price', 'Category', 'Status', 'Stock', 'Tag', 'Notes'].join(',')].concat(
+      products.map(p => [p.name, p.price, p.category || '', p.status || 'Available', p.stock ?? 0, p.tag || '', (p.notes || '').replace(/,/g, ' ')].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+    );
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fragrances-in-products.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const importJson = async (file) => {
+    if (!file) return;
+    try {
+      const list = JSON.parse(await file.text());
+      if (!Array.isArray(list)) throw new Error('not an array');
+      let done = 0;
+      for (const item of list) {
+        if (!item.name || item.price === undefined) continue;
+        const res = await fetch(`${API_URL}/api/products`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers() }, body: JSON.stringify({ ...item, price: Number(item.price) }) });
+        if (res.ok) done += 1;
+      }
+      setMsg(`Imported ${done} product(s) from ${file.name}.`);
+      load();
+    } catch { setMsg('Import failed — the file must be a JSON list of products with name and price.'); }
+  };
+
+  const changePassword = async (e) => {
+    e.preventDefault();
+    setPwMsg('');
+    if (pwForm.next.length < 6) { setPwMsg('New password must be at least 6 characters.'); return; }
+    if (pwForm.next !== pwForm.confirm) { setPwMsg('New password and confirmation do not match.'); return; }
+    try {
+      const res = await fetch(`${API_URL}/api/admin/password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers() },
+        body: JSON.stringify({ currentPassword: pwForm.current, newPassword: pwForm.next }),
+      });
+      if (res.status === 404) { setPwMsg('Backend update is not live yet — Render is still deploying the new code. Wait a few minutes and try again. Until then the current password still works.'); return; }
+      if (res.status === 401) { setPwMsg('Current password is wrong.'); return; }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setPwMsg(d.error || 'Could not change the password.'); return; }
+      sessionStorage.setItem('fi-admin-pw', pwForm.next);
+      setPwForm({ current: '', next: '', confirm: '' });
+      setPwMsg('Password changed. Use the new password next time you log in.');
+    } catch { setPwMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
 
   if (!authed) {
     return (
-      <div className="fi-admin fi-admin-lock">
+      <div className="fi-adm-lock">
         <button className="fi-admin-back" onClick={onBack}>← Back to shop</button>
-        <h1>Admin login</h1>
-        <p>This area is password protected. Only you can open it.</p>
-        <form onSubmit={login} className="fi-admin-form">
-          <input type="password" placeholder="Admin password" value={pw} onChange={e => setPw(e.target.value)} autoFocus />
-          <button type="submit">Open admin panel</button>
-        </form>
-        {pwErr && <p className="fi-admin-err">{pwErr}</p>}
+        <div className="fi-adm-lock-card">
+          <span className="fi-mark">FI</span>
+          <h1>Fragrances In — Admin</h1>
+          <p>This area is password protected. Only you can open it.</p>
+          <form onSubmit={login} className="fi-admin-form">
+            <input type="password" placeholder="Admin password" value={pw} onChange={e => setPw(e.target.value)} autoFocus />
+            <button type="submit">Open admin panel</button>
+          </form>
+          {pwErr && <p className="fi-admin-err">{pwErr}</p>}
+        </div>
       </div>
     );
   }
 
   const revenue = orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
-  const tabs = [['dashboard', 'Dashboard'], ['orders', `Orders (${orders.length})`], ['add', 'Add Product'], ['products', `Products (${products.length})`]];
+  const categories = [...new Set(products.map(p => p.category).filter(Boolean))];
+  const filtered = products.filter(p => {
+    if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
+    if (catFilter !== 'All' && (p.category || '') !== catFilter) return false;
+    if (statusFilter !== 'All' && (p.status || 'Available') !== statusFilter) return false;
+    return true;
+  });
+  const lowStock = products.filter(p => (p.stock ?? 0) <= 5);
+  const titles = { dashboard: 'Dashboard', orders: 'Orders', products: 'Products', add: form.id ? 'Edit Product' : 'Create Product', settings: 'Settings' };
+  const nav = [['dashboard', 'Dashboard'], ['orders', 'Orders'], ['products', 'All Products'], ['add', 'Add Product'], ['settings', 'Settings']];
 
   return (
-    <div className="fi-admin">
-      <div className="fi-admin-top">
-        <button className="fi-admin-back" onClick={onBack}>← Back to shop</button>
-        <button className="fi-admin-back" onClick={logout}>Log out</button>
-      </div>
-      <h1>Fragrances In — Admin</h1>
-      <nav className="fi-admin-tabs">
-        {tabs.map(([key, label]) => (
-          <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
-        ))}
-      </nav>
-      {msg && <p className="fi-admin-msg">{msg}</p>}
+    <div className="fi-adm">
+      <aside className="fi-adm-side">
+        <div className="fi-adm-brand"><span className="fi-mark">FI</span><span>FRAGRANCES IN</span></div>
+        <nav>
+          {nav.map(([key, label]) => (
+            <button key={key} className={tab === key || (key === 'products' && tab === 'add') ? 'active' : ''} onClick={() => { setTab(key); setMsg(''); if (key !== 'add') setForm(EMPTY_FORM); }}>{label}</button>
+          ))}
+        </nav>
+        <div className="fi-adm-side-foot">
+          <button onClick={onBack}>← Back to shop</button>
+          <button onClick={logout}>Log out</button>
+        </div>
+      </aside>
 
-      {tab === 'dashboard' && (
-        <div>
-          <div className="fi-stats">
-            <div className="fi-stat"><strong>{products.length}</strong><span>Products live</span></div>
-            <div className="fi-stat"><strong>{orders.length}</strong><span>Orders</span></div>
-            <div className="fi-stat"><strong>${revenue}</strong><span>Total sales</span></div>
+      <main className="fi-adm-main">
+        <div className="fi-adm-top">
+          <h1>{titles[tab]}</h1>
+          <div className="fi-adm-top-actions">
+            {tab === 'products' && (
+              <>
+                <button onClick={() => importRef.current && importRef.current.click()}>Import</button>
+                <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={e => { importJson(e.target.files[0]); e.target.value = ''; }} />
+                <button onClick={exportCsv}>Export</button>
+                <button className="fi-adm-create" onClick={() => { setForm(EMPTY_FORM); setTab('add'); }}>+ Create Product</button>
+              </>
+            )}
+            {tab === 'add' && <button className="fi-adm-create" onClick={() => setTab('products')}>All Products</button>}
           </div>
-          <h2>Latest orders</h2>
-          {orders.length === 0 ? <p>No orders yet. When a customer checks out, it appears here and an email goes to rajputfaraz086@gmail.com (once email is set up in Render).</p> : (
-            <ul className="fi-admin-list">{orders.slice(-5).reverse().map(o => (
-              <li key={o.id}>Order #{o.id} — ${o.total} — {new Date(o.createdAt).toLocaleString()} — {(o.items || []).map(i => `${i.name} x${i.qty || 1}`).join(', ')}</li>
-            ))}</ul>
-          )}
-          <button onClick={() => setTab('add')}>+ Add a product</button>
         </div>
-      )}
+        {msg && <p className="fi-admin-msg">{msg}</p>}
 
-      {tab === 'orders' && (
-        <div>
-          <h2>All orders ({orders.length})</h2>
-          <button onClick={load}>Refresh</button>
-          {orders.length === 0 ? <p>No orders yet.</p> : (
-            <ul className="fi-admin-list">{[...orders].reverse().map(o => (
-              <li key={o.id}><strong>Order #{o.id}</strong> — ${o.total} — {new Date(o.createdAt).toLocaleString()}<br />{(o.items || []).map(i => `${i.name} x${i.qty || 1} ($${i.price})`).join(', ')}<br />Customer: {o.customer?.name || '-'} {o.customer?.email || ''} {o.customer?.phone || ''} {o.customer?.address || ''}</li>
-            ))}</ul>
-          )}
-        </div>
-      )}
+        {tab === 'dashboard' && (
+          <div>
+            <div className="fi-stats">
+              <div className="fi-stat"><strong>{products.length}</strong><span>Products live</span></div>
+              <div className="fi-stat"><strong>{orders.length}</strong><span>Orders</span></div>
+              <div className="fi-stat"><strong>${revenue}</strong><span>Total sales</span></div>
+            </div>
+            <h2>Low stock</h2>
+            {lowStock.length === 0 ? <p>No low-stock products.</p> : (
+              <ul className="fi-admin-list">{lowStock.map(p => <li key={p.id}><strong>{p.name}</strong> — {p.stock} left <button onClick={() => editProduct(p)}>Edit</button></li>)}</ul>
+            )}
+            <h2>Latest orders</h2>
+            {orders.length === 0 ? <p>No orders yet. When a customer checks out, it appears here and an email goes to rajputfaraz086@gmail.com (once email is set up in Render).</p> : (
+              <ul className="fi-admin-list">{orders.slice(-5).reverse().map(o => (
+                <li key={o.id}>Order #{o.id} — ${o.total} — {new Date(o.createdAt).toLocaleString()} — {(o.items || []).map(i => `${i.name} x${i.qty || 1}`).join(', ')}</li>
+              ))}</ul>
+            )}
+            <button onClick={() => { setForm(EMPTY_FORM); setTab('add'); }}>+ Add a product</button>
+          </div>
+        )}
 
-      {tab === 'add' && (
-        <div>
-          <h2>Add a product</h2>
-          <p>Fill this in and press the button — the product goes live on the shop straight away.</p>
-          <form className="fi-admin-form" onSubmit={addProduct}>
-            <input placeholder="Product name, e.g. Fragrance 11 — Amber" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-            <input placeholder="Price, e.g. 55" type="number" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
-            <input placeholder="Notes, e.g. Oud • Amber • Vanilla" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
-            <textarea placeholder="Description — full details about this fragrance (shown on its own product page)" rows="4" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
-            <input placeholder="Tag (optional): Best Seller / New / Luxury" value={form.tag} onChange={e => setForm({ ...form, tag: e.target.value })} />
-            <label>Colour <input type="color" value={form.shade} onChange={e => setForm({ ...form, shade: e.target.value })} /></label>
-            <label>Product image — upload from your phone/computer
-              <input type="file" accept="image/*" onChange={e => uploadImage(e.target.files[0])} />
-            </label>
-            {uploading && <p>Uploading image…</p>}
-            <input placeholder="Or paste an image link (https://…)" value={form.image} onChange={e => setForm({ ...form, image: e.target.value })} />
-            {form.image && <img className="fi-admin-preview" src={imgSrc(form.image)} alt="Product preview" />}
-            <button type="submit">Add product — go live</button>
-          </form>
-        </div>
-      )}
+        {tab === 'orders' && (
+          <div>
+            <h2>All orders ({orders.length})</h2>
+            <button onClick={load}>Refresh</button>
+            {orders.length === 0 ? <p>No orders yet.</p> : (
+              <ul className="fi-admin-list">{[...orders].reverse().map(o => (
+                <li key={o.id}><strong>Order #{o.id}</strong> — ${o.total} — {new Date(o.createdAt).toLocaleString()}<br />{(o.items || []).map(i => `${i.name} x${i.qty || 1} ($${i.price})`).join(', ')}<br />Customer: {o.customer?.name || '-'} {o.customer?.email || ''} {o.customer?.phone || ''} {o.customer?.address || ''}</li>
+              ))}</ul>
+            )}
+          </div>
+        )}
 
-      {tab === 'products' && (
-        <div>
-          <h2>Products on the shop ({products.length})</h2>
-          <button onClick={load}>Refresh</button>
-          <ul className="fi-admin-list">
-            {products.map(p => (
-              <li key={p.id}>
-                {p.image && <img className="fi-admin-thumb" src={imgSrc(p.image)} alt={p.name} />}
-                <strong>{p.name}</strong> — ${p.price} {p.tag ? `(${p.tag})` : ''}
-                <button onClick={() => deleteProduct(p.id, p.name)}>Delete</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        {tab === 'products' && (
+          <div>
+            <div className="fi-adm-filters">
+              <input placeholder="Search for Product" value={search} onChange={e => setSearch(e.target.value)} />
+              <select value={catFilter} onChange={e => setCatFilter(e.target.value)}>
+                <option value="All">All Categories</option>
+                {categories.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                <option value="All">All Products</option>
+                <option value="Available">Available</option>
+                <option value="Disabled">Disabled</option>
+              </select>
+              <button onClick={() => { setSearch(''); setCatFilter('All'); setStatusFilter('All'); }}>Clear Filters</button>
+            </div>
+            {selected.length > 0 && <p>{selected.length} selected <button onClick={deleteSelected}>Delete selected</button></p>}
+            <div className="fi-adm-table-wrap">
+              <table className="fi-adm-table">
+                <thead><tr><th><input type="checkbox" checked={filtered.length > 0 && filtered.every(p => selected.includes(p.id))} onChange={e => setSelected(e.target.checked ? filtered.map(p => p.id) : [])} aria-label="Select all" /></th><th>Name</th><th>Status</th><th>Stock</th><th>Price</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {filtered.map(p => (
+                    <tr key={p.id}>
+                      <td><input type="checkbox" checked={selected.includes(p.id)} onChange={e => setSelected(s => e.target.checked ? [...s, p.id] : s.filter(x => x !== p.id))} aria-label={`Select ${p.name}`} /></td>
+                      <td>
+                        <span className="fi-adm-cell-name">
+                          {p.image ? <img className="fi-admin-thumb" src={imgSrc(p.image)} alt="" /> : <span className="fi-adm-swatch" style={{ background: p.shade || '#111' }}>FI</span>}
+                          <span><strong>{p.name}</strong><small>{p.notes}{p.category ? ` • ${p.category}` : ''}</small></span>
+                        </span>
+                      </td>
+                      <td><button className={`fi-adm-status ${p.status === 'Disabled' ? 'off' : 'on'}`} onClick={() => toggleStatus(p)} title="Click to change status"><span className="fi-adm-dot" />{p.status || 'Available'}</button></td>
+                      <td className={p.stock <= 5 ? 'fi-adm-stock-low' : ''}>{p.stock ?? 0}</td>
+                      <td>${p.price}</td>
+                      <td><button onClick={() => editProduct(p)}>Edit</button> <button onClick={() => deleteProduct(p.id, p.name)}>Delete</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filtered.length === 0 && <p className="fi-empty">No products match these filters.</p>}
+            </div>
+            <p className="fi-note">Showing {filtered.length} of {products.length} products. Click a status to make a product Available or Disabled — Disabled products do not show in the shop. Use Edit to change a product's name, price, stock or category.</p>
+          </div>
+        )}
+
+        {tab === 'add' && (
+          <div>
+            <h2>{form.id ? `Edit — ${form.name}` : 'Add a product'}</h2>
+            <p>Fill this in and press the button — the product goes live on the shop straight away.</p>
+            <form className="fi-admin-form" onSubmit={saveProduct}>
+              <input placeholder="Product name, e.g. Fragrance 11 — Amber" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+              <input placeholder="Price, e.g. 55" type="number" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
+              <input placeholder="Category, e.g. Signature" list="fi-categories" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} />
+              <datalist id="fi-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
+              <input placeholder="Stock, e.g. 12" type="number" min="0" value={form.stock} onChange={e => setForm({ ...form, stock: e.target.value })} />
+              <label>Status
+                <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
+                  <option value="Available">Available</option>
+                  <option value="Disabled">Disabled</option>
+                </select>
+              </label>
+              <input placeholder="Notes, e.g. Oud • Amber • Vanilla" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
+              <textarea placeholder="Description — full details about this fragrance (shown on its own product page)" rows="4" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+              <input placeholder="Tag (optional): Best Seller / New / Luxury" value={form.tag} onChange={e => setForm({ ...form, tag: e.target.value })} />
+              <label>Colour <input type="color" value={form.shade} onChange={e => setForm({ ...form, shade: e.target.value })} /></label>
+              <label>Product image — upload from your phone/computer
+                <input type="file" accept="image/*" onChange={e => uploadImage(e.target.files[0])} />
+              </label>
+              {uploading && <p>Uploading image…</p>}
+              <input placeholder="Or paste an image link (https://…)" value={form.image} onChange={e => setForm({ ...form, image: e.target.value })} />
+              {form.image && <img className="fi-admin-preview" src={imgSrc(form.image)} alt="Product preview" />}
+              <button type="submit">{form.id ? 'Save changes' : 'Add product — go live'}</button>
+              {form.id && <button type="button" onClick={() => { setForm(EMPTY_FORM); setTab('products'); }}>Cancel edit</button>}
+            </form>
+          </div>
+        )}
+
+        {tab === 'settings' && (
+          <div>
+            <h2>Change admin password</h2>
+            <p>Your current password still works until you change it here. The new password is saved on the backend and works on any device once Render has redeployed.</p>
+            <form className="fi-admin-form" onSubmit={changePassword}>
+              <input type="password" placeholder="Current password" value={pwForm.current} onChange={e => setPwForm({ ...pwForm, current: e.target.value })} autoComplete="current-password" />
+              <input type="password" placeholder="New password (at least 6 characters)" value={pwForm.next} onChange={e => setPwForm({ ...pwForm, next: e.target.value })} autoComplete="new-password" />
+              <input type="password" placeholder="Confirm new password" value={pwForm.confirm} onChange={e => setPwForm({ ...pwForm, confirm: e.target.value })} autoComplete="new-password" />
+              <button type="submit">Change password</button>
+            </form>
+            {pwMsg && <p className="fi-admin-msg">{pwMsg}</p>}
+            <h2>Store</h2>
+            <p>Admin: https://fragrancesin.vercel.app/#admin<br />Backend: https://fragrancesin.onrender.com<br />Shop: https://fragrancesin.vercel.app</p>
+            <p className="fi-note">For a permanent password that survives a Render restart, also set ADMIN_PASSWORD in Render and REACT_APP_ADMIN_PASSWORD in Vercel to the same new value. A password changed here only is stored on the Render disk, which can reset on a free-plan restart.</p>
+            <button onClick={exportCsv}>Export products (CSV)</button>{' '}
+            <button onClick={logout}>Log out</button>
+          </div>
+        )}
+      </main>
     </div>
   );
 }

@@ -41,13 +41,14 @@ export default function App() {
       .catch(() => { /* fallback to localProducts — site still works */ });
   }, []);
 
-  const shown = filter === 'All' ? products : products.filter(p => p.tag === filter);
+  const visible = products.filter(p => p.status !== 'Disabled');
+  const shown = filter === 'All' ? visible : visible.filter(p => p.tag === filter);
   const total = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
   const count = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
 
   if (admin) return <Admin onBack={() => { window.location.hash = ''; setAdmin(false); }} />;
 
-  const detail = detailId ? products.find(p => p.id === detailId) : null;
+  const detail = detailId ? visible.find(p => p.id === detailId) : null;
   const openProduct = (p) => { window.location.hash = `product-${p.id}`; window.scrollTo(0, 0); };
   const closeProduct = () => { window.location.hash = ''; };
 
@@ -127,7 +128,7 @@ export default function App() {
           </div>
           <h2>You may also like</h2>
           <div className="fi-grid">
-            {products.filter(p => p.id !== detail.id).slice(0, 3).map(p => (
+            {visible.filter(p => p.id !== detail.id).slice(0, 3).map(p => (
               <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
                 {p.image ? (
                   <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} /></div>

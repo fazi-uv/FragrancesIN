@@ -109,3 +109,58 @@
 .fi-card { cursor: pointer; }
 .fi-admin-form textarea { padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; font-family: inherit; }
 @media (max-width: 640px) { .fi-detail-grid { grid-template-columns: 1fr; } }
+
+/* Luxury admin panel — dark sidebar + cream content, like the reference */
+.fi-adm { display: flex; min-height: 100vh; background: #f7f3ec; color: #111; font-family: inherit; }
+.fi-adm-side { width: 240px; flex: none; background: #111; color: #f5f0e6; display: flex; flex-direction: column; padding: 22px 0; position: sticky; top: 0; height: 100vh; }
+.fi-adm-brand { display: flex; align-items: center; gap: 10px; padding: 0 20px 20px; border-bottom: 1px solid #2a2a2a; letter-spacing: .22em; font-size: 13px; font-weight: bold; }
+.fi-adm-brand .fi-mark { border-color: #c9a86a; color: #c9a86a; margin-right: 0; }
+.fi-adm-side nav { display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; flex: 1; }
+.fi-adm-side nav button { background: none; border: 0; color: #cfc8bd; text-align: left; padding: 11px 14px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+.fi-adm-side nav button:hover { background: #1e1e1e; color: #fff; }
+.fi-adm-side nav button.active { background: #c9a86a; color: #111; font-weight: bold; }
+.fi-adm-side-foot { padding: 12px; border-top: 1px solid #2a2a2a; display: grid; gap: 4px; }
+.fi-adm-side-foot button { background: none; border: 0; color: #cfc8bd; text-align: left; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+.fi-adm-side-foot button:hover { color: #fff; }
+.fi-adm-main { flex: 1; min-width: 0; padding: 28px 28px 60px; }
+.fi-adm-main .fi-admin { max-width: none; margin: 0; padding: 0; }
+.fi-adm-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.fi-adm-top h1 { font-size: 28px; margin: 0; }
+.fi-adm-top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.fi-adm-top-actions button { padding: 10px 16px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #111; cursor: pointer; font-size: 14px; }
+.fi-adm-create { background: #1e9e4a !important; color: #fff !important; border-color: #1e9e4a !important; font-weight: bold; }
+.fi-adm-filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.fi-adm-filters input, .fi-adm-filters select { padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; background: #fff; }
+.fi-adm-filters input { flex: 1; min-width: 180px; }
+.fi-adm-filters button { padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; }
+.fi-adm-table-wrap { background: #fff; border: 1px solid #ece5da; border-radius: 12px; overflow-x: auto; }
+.fi-adm-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+.fi-adm-table th, .fi-adm-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #f0ebe2; font-size: 14px; vertical-align: middle; }
+.fi-adm-table th { color: #888; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.fi-adm-table tr:last-child td { border-bottom: 0; }
+.fi-adm-table td button { background: none; border: 0; color: #111; text-decoration: underline; cursor: pointer; padding: 2px 4px; font-size: 14px; }
+.fi-adm-cell-name { display: flex; align-items: center; gap: 12px; }
+.fi-adm-cell-name small { display: block; color: #888; font-size: 12px; margin-top: 2px; }
+.fi-adm-swatch { width: 48px; height: 48px; flex: none; border-radius: 8px; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: bold; }
+.fi-adm-status { display: inline-flex; align-items: center; gap: 7px; background: none; border: 0; cursor: pointer; font-size: 14px; padding: 4px 0; }
+.fi-adm-dot { width: 9px; height: 9px; border-radius: 50%; background: #1e9e4a; }
+.fi-adm-status.off .fi-adm-dot { background: #d33; }
+.fi-adm-status.off { color: #a00; }
+.fi-adm-stock-low { color: #d33; font-weight: bold; }
+.fi-adm-lock { max-width: 480px; margin: 0 auto; padding: 32px 20px 60px; }
+.fi-adm-lock-card { background: #111; color: #f5f0e6; border-radius: 16px; padding: 32px 28px; margin-top: 24px; text-align: center; }
+.fi-adm-lock-card .fi-mark { border-color: #c9a86a; color: #c9a86a; margin: 0 0 12px; width: 52px; height: 52px; font-size: 20px; }
+.fi-adm-lock-card p { color: #cfc8bd; }
+.fi-adm-lock-card .fi-admin-form input { background: #fff; }
+.fi-adm-lock-card .fi-admin-form button { background: #c9a86a; color: #111; font-weight: bold; }
+.fi-adm-main .fi-admin-form { max-width: 560px; }
+.fi-adm-main .fi-admin-form select { padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; background: #fff; }
+.fi-adm-main h2 { margin-top: 28px; }
+@media (max-width: 760px) {
+  .fi-adm { flex-direction: column; }
+  .fi-adm-side { width: 100%; height: auto; position: static; padding: 12px 0; }
+  .fi-adm-side nav { flex-direction: row; overflow-x: auto; padding: 10px 12px 4px; }
+  .fi-adm-side nav button { white-space: nowrap; }
+  .fi-adm-side-foot { display: flex; border-top: 0; padding: 0 12px 6px; }
+  .fi-adm-main { padding: 20px 14px 48px; }
+}
