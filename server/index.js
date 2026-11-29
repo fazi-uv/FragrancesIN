@@ -9,7 +9,8 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const crypto = require('crypto');
-const { sendOrderEmail, sendResetEmail, sendContactEmail, isConfigured } = require('./email');
+const { sendResetEmail, sendContactEmail, isConfigured } = require('./email');
+const { sendAdminOrderNotification } = require('./resend');
 const { generateSection } = require('./ai-generate');
 
 const app = express();
@@ -338,23 +339,24 @@ app.delete('/api/collections/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// Orders — checkout posts here. The order is saved FIRST and the
-// reply (with the order number) goes back immediately — the customer
-// never waits on the order email. The email is sent in the
-// background (capped at 15s inside email.js); if email is slow or
-// fails, the order is still saved and the failure is only logged.
-// If email is not configured or fails, the order is still saved.
-app.post('/api/orders', (req, res) => {
+// Orders — checkout posts here. The order is saved FIRST, then
+// the admin notification email is sent via resend.js (Resend API,
+// fetch, 15s timeout) and only then does the reply go back. If the
+// email fails, the order is still saved — the failure is only logged
+// and emailSent comes back false.
+app.post('/api/orders', async (req, res) => {
   const { items, total, customer } = req.body || {};
   if (!items || !items.length) return res.status(400).json({ error: 'items are required' });
   const orders = readJson(ORDERS_FILE, []);
   const order = { id: orders.length + 1, items, total: total || 0, customer: customer || {}, createdAt: new Date().toISOString(), status: 'new' };
   orders.push(order);
   writeJson(ORDERS_FILE, orders);
-  res.status(201).json({ ...order, emailSent: false, emailPending: isConfigured(), emailReason: null });
-  sendOrderEmail(order).then(email => {
-    if (!email.sent) console.error(`Order #${order.id} email failed in background:`, email.reason);
-  }).catch(err => console.error(`Order #${order.id} email failed in background:`, err.message));
+  const emailResult = await sendAdminOrderNotification({
+    orderNumber: order.id,
+    customerName: (order.customer && order.customer.name) || '',
+    total: order.total
+  });
+  res.status(201).json({ ...order, emailSent: Boolean(emailResult), emailPending: false, emailReason: emailResult ? null : 'email failed' });
 });
 
 app.get('/api/orders', requireAdmin, (req, res) => {
