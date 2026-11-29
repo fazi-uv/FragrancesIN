@@ -377,6 +377,7 @@ export default function Admin({ onBack }) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setForgotMsg(d.error || 'Could not send the reset link.'); return; }
       if (d.emailSent) setForgotMsg(`Reset link sent to ${ADMIN_EMAIL} — check your inbox. The link works for 1 hour.`);
+      else if (d.emailPending) setForgotMsg(`Reset link is being sent to ${ADMIN_EMAIL} — check your inbox in a minute. The link works for 1 hour.`);
       else setForgotMsg(`Reset link could not be sent: ${d.reason || 'email is not configured on the server'}. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and ORDER_EMAIL_TO in Render, then try again. No reset email was sent.`);
     } catch { setForgotMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };

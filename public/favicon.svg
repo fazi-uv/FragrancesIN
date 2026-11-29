@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Fragrances In — all-black FI monogram in a thin circle, minimalist luxury (same as the header logo) -->
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#111111" stroke-width="10"/>
+  <text x="256" y="328" font-family="Georgia, 'Times New Roman', serif" font-size="215" font-weight="bold" fill="#111111" text-anchor="middle">FI</text>
+</svg>

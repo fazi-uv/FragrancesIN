@@ -16,6 +16,31 @@
 // user and password in the same way.
 const nodemailer = require('nodemailer');
 
+// Email must never block an order or a password reset: SMTP can hang
+// for minutes when the host is slow or wrong, so every send is capped
+// at 15 seconds. Callers reply to the user first and send in the
+// background; this timeout only stops a stuck send from hanging
+// forever (and logs it).
+const EMAIL_TIMEOUT_MS = 15000;
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms / 1000}s`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+function makeTransporter() {
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: Number(process.env.SMTP_PORT) === 465,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: EMAIL_TIMEOUT_MS,
+  });
+}
+
 function isConfigured() {
   return Boolean(process.env.ORDER_EMAIL_TO && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
@@ -26,12 +51,7 @@ async function sendOrderEmail(order) {
     return { sent: false, reason: 'email not configured' };
   }
   try {
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: Number(process.env.SMTP_PORT) === 465,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-    });
+    const transporter = makeTransporter();
     const lines = (order.items || []).map(i => `- ${i.name || 'Product'} x${i.qty || 1} — $${(i.price || 0) * (i.qty || 1)}`).join('\n');
     const customer = order.customer || {};
     const text = [
@@ -46,12 +66,12 @@ async function sendOrderEmail(order) {
       ``,
       `Placed at: ${order.createdAt || ''}`,
     ].join('\n');
-    await transporter.sendMail({
+    await withTimeout(transporter.sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to: process.env.ORDER_EMAIL_TO,
       subject: `New order #${order.id} — Fragrances In ($${order.total || 0})`,
       text,
-    });
+    }), EMAIL_TIMEOUT_MS, 'Order email');
     console.log(`Order #${order.id} email sent to ${process.env.ORDER_EMAIL_TO}`);
     return { sent: true };
   } catch (err) {
@@ -65,13 +85,8 @@ async function sendResetEmail(to, link) {
     return { sent: false, reason: 'email not configured (set ORDER_EMAIL_TO, SMTP_HOST, SMTP_USER and SMTP_PASS in Render)' };
   }
   try {
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: Number(process.env.SMTP_PORT) === 465,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-    });
-    await transporter.sendMail({
+    const transporter = makeTransporter();
+    await withTimeout(transporter.sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to,
       subject: 'Reset your Fragrances In admin password',
@@ -82,7 +97,7 @@ async function sendResetEmail(to, link) {
         '',
         'If you did not ask for this, ignore this email — your password has not changed.',
       ].join('\n'),
-    });
+    }), EMAIL_TIMEOUT_MS, 'Reset email');
     return { sent: true };
   } catch (err) {
     console.error('Reset email failed:', err.message);

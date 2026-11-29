@@ -324,6 +324,11 @@
 .fi-co-pay p { margin: 6px 0 0; color: #555; }
 .fi-co-confirm { text-align: center; padding: 40px 22px; margin-top: 24px; }
 .fi-co-confirm h2 { font-size: 24px; text-transform: none; letter-spacing: 0; font-family: Georgia, serif; font-weight: normal; }
+.fi-co-confirm h1 { font-size: 36px; font-family: Georgia, 'Times New Roman', serif; font-weight: normal; color: var(--fi-primary, #3a0f14); margin: 10px 0; }
+.fi-co-mark { display: inline-flex; margin-bottom: 6px; }
+.fi-co-orderno { font-size: 18px; background: var(--fi-cream, #f6efe6); border-radius: 10px; padding: 12px; display: inline-block; }
+.fi-co-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.fi-co-actions .fi-cta { display: inline-block; }
 .fi-co-confirm p { color: #444; }
 .fi-co-tick { font-size: 54px; color: #2e7d32; margin: 0; line-height: 1; }
 .fi-co-confirm .fi-cta { display: inline-block; margin-top: 12px; }

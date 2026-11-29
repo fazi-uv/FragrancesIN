@@ -278,16 +278,21 @@ export default function App() {
 
       {!detail && checkoutPage && (
         <section className="fi-checkout-page">
-          <p className="fi-eyebrow">FRAGRANCES IN</p>
-          <h1>Checkout</h1>
+          {!placedOrder && (<><p className="fi-eyebrow">FRAGRANCES IN</p><h1>Checkout</h1></>)}
           {placedOrder ? (
             <div className="fi-co-card fi-co-confirm">
+              <span className="fi-mark fi-co-mark">FI</span>
+              <p className="fi-eyebrow">FRAGRANCES IN</p>
               <p className="fi-co-tick">✓</p>
-              <h2>Thank you — your order is placed!</h2>
-              <p>Your order number is <strong>#{placedOrder.id}</strong>.</p>
+              <h1>Thank you for shopping with Fragrances In</h1>
+              <p>Your order is confirmed. Thank you for shopping with us — we will prepare your fragrances with care.</p>
+              <p className="fi-co-orderno">Order number <strong>#{placedOrder.id}</strong></p>
               <p>Total: <strong>${placedOrder.total}</strong> — pay on delivery when your order arrives.</p>
-              <p>{placedOrder.emailSent ? 'A confirmation email has been sent to the shop.' : 'The shop will confirm your order shortly.'}</p>
-              <a className="fi-cta" href="#shop">Continue shopping →</a>
+              <p>{placedOrder.emailPending ? 'Your order confirmation email is on its way.' : placedOrder.emailSent ? 'A confirmation email has been sent to the shop.' : 'The shop will confirm your order shortly.'}</p>
+              <div className="fi-co-actions">
+                <a className="fi-cta" href="#shop">Continue shopping →</a>
+              </div>
+              <p className="fi-note">Questions about your order? Check your email or contact the shop — your order number is #{placedOrder.id}.</p>
             </div>
           ) : cart.length === 0 ? (
             <div className="fi-co-card fi-co-confirm">
