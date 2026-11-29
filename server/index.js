@@ -19,6 +19,7 @@ const DB_NAME = process.env.DATABASE_NAME || 'Fragrance Database';
 const DB_FILE = path.join(__dirname, 'data', 'fragrance-database.json');
 const ORDERS_FILE = path.join(__dirname, 'data', 'orders.json');
 const SETTINGS_FILE = path.join(__dirname, 'data', 'settings.json');
+const THEME_FILE = path.join(__dirname, 'data', 'theme.json');
 
 // Admin password — change it in Render: ADMIN_PASSWORD=<your password>
 // Default is only a starter; set your own in Render and in Vercel
@@ -145,6 +146,23 @@ app.post('/api/admin/reset-password', (req, res) => {
   }
   writeSettings({ adminPassword: newPassword, resetToken: null, resetTokenExpires: null });
   res.json({ ok: true });
+});
+
+// Theme — the shop front end reads this on load (GET, public).
+// The admin Theme tab saves it here (POST, admin-only).
+// Stored in server/data/theme.json. On the Render free plan the
+// disk can reset on restart/redeploy, so a saved theme can be lost
+// — a permanent database is the later step.
+app.get('/api/theme', (req, res) => {
+  res.json(readJson(THEME_FILE, {}));
+});
+app.post('/api/theme', requireAdmin, (req, res) => {
+  const theme = req.body || {};
+  if (typeof theme !== 'object' || Array.isArray(theme)) {
+    return res.status(400).json({ error: 'Theme must be an object' });
+  }
+  writeJson(THEME_FILE, theme);
+  res.json({ ok: true, theme });
 });
 
 // Products — this is what the admin panel will use.

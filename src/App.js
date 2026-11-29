@@ -8,6 +8,43 @@ import './App.css';
 // the local product list so the site never goes blank.
 const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.com';
 
+const DEFAULT_THEME = {
+  heroHeadline: 'Fragrance',
+  heroHeadlineEm: 'that stays with you',
+  heroSubtext: "Discover a curated collection of the world's finest perfumes.",
+  heroButtonText: 'EXPLORE COLLECTION \u2192',
+  heroImage: '',
+  trust: [
+    { title: 'FREE SHIPPING', sub: 'on orders over $50' },
+    { title: '100% AUTHENTIC', sub: 'products' },
+    { title: 'PREMIUM QUALITY', sub: 'fragrances' },
+    { title: 'EASY RETURNS', sub: 'within 14 days' },
+  ],
+  bestHeading: 'BEST SELLERS',
+  storyHeading: 'More than a fragrance.',
+  storyText: 'A curated space for those who appreciate beauty in the details, elegance in simplicity, and luxury in every moment.',
+  storyImage: '',
+  subscribeEyebrow: 'STAY IN TOUCH',
+  subscribeHeading: 'Be the first to know about new arrivals and exclusive offers.',
+  colors: { primary: '#3a0f14', cream: '#f6efe6', gold: '#c9a86a', button: '#3a0f14' },
+  footerText: '\u00a9 2026 Fragrances In. All rights reserved.',
+};
+function mergeTheme(data) {
+  const d = data && typeof data === 'object' ? data : {};
+  return {
+    ...DEFAULT_THEME,
+    ...d,
+    colors: { ...DEFAULT_THEME.colors, ...(d.colors || {}) },
+    trust: Array.isArray(d.trust) && d.trust.length === 4 ? d.trust : DEFAULT_THEME.trust,
+  };
+}
+
+const TRUST_ICONS = ['\uD83D\uDE9A', '\u2713', '\u25C6', '\u21BB'];
+function shopImgSrc(image) {
+  if (!image) return '';
+  return image.startsWith('http') ? image : `${API_URL}${image}`;
+}
+
 export default function App() {
   const [products, setProducts] = useState(localProducts);
   const [apiLive, setApiLive] = useState(false);
@@ -25,6 +62,7 @@ export default function App() {
   const [verify, setVerify] = useState(window.location.hash === '#verify');
   const [verifyCode, setVerifyCode] = useState('');
   const [verifyResult, setVerifyResult] = useState(null);
+  const [theme, setTheme] = useState(DEFAULT_THEME);
   const [subEmail, setSubEmail] = useState('');
   const [subMsg, setSubMsg] = useState('');
 
@@ -39,6 +77,13 @@ export default function App() {
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/theme`)
+      .then(r => { if (!r.ok) throw new Error('Theme error'); return r.json(); })
+      .then(data => setTheme(mergeTheme(data)))
+      .catch(() => { /* keep the default luxury theme */ });
   }, []);
 
   useEffect(() => {
@@ -104,7 +149,7 @@ export default function App() {
   };
 
   return (
-    <div className="fi" id="top">
+    <div className="fi" id="top" style={{ '--fi-primary': theme.colors.primary, '--fi-cream': theme.colors.cream, '--fi-gold': theme.colors.gold, '--fi-button': theme.colors.button }}>
       <div className="fi-topbar"><span>FREE SHIPPING ON ORDERS OVER $50</span><span className="fi-topbar-right"><a href="#shop">Search</a><a href="#admin">Account</a><button type="button" onClick={() => setCartOpen(true)}>Cart ({count})</button></span></div>
       <header className="fi-header">
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
@@ -201,29 +246,34 @@ export default function App() {
       <section className="fi-hero fi-hero-new">
         <div className="fi-hero-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>
-          <h1>Fragrance<br /><em>that stays with you</em></h1>
-          <p className="fi-sub">Discover a curated collection of the world&apos;s finest perfumes.</p>
-          <a className="fi-cta" href="#shop">EXPLORE COLLECTION &rarr;</a>
+          <h1>{theme.heroHeadline}<br /><em>{theme.heroHeadlineEm}</em></h1>
+          <p className="fi-sub">{theme.heroSubtext}</p>
+          <a className="fi-cta" href="#shop">{theme.heroButtonText}</a>
         </div>
         <div className="fi-hero-visual" aria-hidden="true">
-          <span className="fi-hero-flower">&#10047;</span>
-          <div className="fi-hero-bottle" style={{ background: visible[0] ? visible[0].shade : '#111111' }}>
-            <span className="fi-hero-cap" />
-            <span className="fi-hero-label"><strong>FI</strong>FRAGRANCES IN</span>
-          </div>
-          <span className="fi-hero-flower fi-hero-flower-2">&#10047;</span>
+          {theme.heroImage ? (
+            <img className="fi-hero-img" src={shopImgSrc(theme.heroImage)} alt="" />
+          ) : (
+            <>
+              <span className="fi-hero-flower">&#10047;</span>
+              <div className="fi-hero-bottle" style={{ background: visible[0] ? visible[0].shade : '#111111' }}>
+                <span className="fi-hero-cap" />
+                <span className="fi-hero-label"><strong>FI</strong>FRAGRANCES IN</span>
+              </div>
+              <span className="fi-hero-flower fi-hero-flower-2">&#10047;</span>
+            </>
+          )}
         </div>
       </section>
 
       <section className="fi-trust" aria-label="Why shop with us">
-        <div><span className="fi-trust-ic">&#128666;</span><strong>FREE SHIPPING</strong><span>on orders over $50</span></div>
-        <div><span className="fi-trust-ic">&#10003;</span><strong>100% AUTHENTIC</strong><span>products</span></div>
-        <div><span className="fi-trust-ic">&#9670;</span><strong>PREMIUM QUALITY</strong><span>fragrances</span></div>
-        <div><span className="fi-trust-ic">&#8635;</span><strong>EASY RETURNS</strong><span>within 14 days</span></div>
+        {theme.trust.map((t, i) => (
+          <div key={i}><span className="fi-trust-ic">{TRUST_ICONS[i] || '\u2713'}</span><strong>{t.title}</strong><span>{t.sub}</span></div>
+        ))}
       </section>
 
       <section id="collection" className="fi-best">
-        <h2>BEST SELLERS</h2>
+        <h2>{theme.bestHeading}</h2>
         <div className="fi-grid fi-best-grid">
           {visible.slice(0, 4).map(p => (
             <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
@@ -275,20 +325,26 @@ export default function App() {
       <section id="about" className="fi-story">
         <div className="fi-story-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>
-          <h2>More than a fragrance.</h2>
-          <p>A curated space for those who appreciate beauty in the details, elegance in simplicity, and luxury in every moment.</p>
+          <h2>{theme.storyHeading}</h2>
+          <p>{theme.storyText}</p>
           <a className="fi-cta fi-cta-light" href="#shop">ABOUT US &rarr;</a>
         </div>
         <div className="fi-story-visual" aria-hidden="true">
-          <span className="fi-hero-flower">&#10047;</span>
-          <div className="fi-story-silk" />
+          {theme.storyImage ? (
+            <img className="fi-story-img" src={shopImgSrc(theme.storyImage)} alt="" />
+          ) : (
+            <>
+              <span className="fi-hero-flower">&#10047;</span>
+              <div className="fi-story-silk" />
+            </>
+          )}
         </div>
       </section>
 
       <section className="fi-subscribe">
         <div>
-          <p className="fi-eyebrow">STAY IN TOUCH</p>
-          <h2>Be the first to know about new arrivals and exclusive offers.</h2>
+          <p className="fi-eyebrow">{theme.subscribeEyebrow}</p>
+          <h2>{theme.subscribeHeading}</h2>
         </div>
         <form className="fi-subscribe-form" onSubmit={doSubscribe}>
           <input type="email" placeholder="Your email address" value={subEmail} onChange={e => setSubEmail(e.target.value)} aria-label="Email address" />
@@ -327,7 +383,7 @@ export default function App() {
           <nav className="fi-footer-nav"><a href="#top">Home</a><a href="#shop">Shop</a><a href="#collection">Collection</a><a href="#about">About</a><a href="#verify">Verify Product</a></nav>
           <div className="fi-footer-social"><span aria-label="Instagram">IG</span><span aria-label="Pinterest">P</span><span aria-label="X">X</span></div>
         </div>
-        <div className="fi-footer-bottom"><span>&copy; 2026 Fragrances In. All rights reserved.</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
+        <div className="fi-footer-bottom"><span>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
       </footer>
     </div>
   );

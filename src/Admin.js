@@ -8,6 +8,38 @@ const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.
 const ADMIN_PASSWORD = process.env.REACT_APP_ADMIN_PASSWORD || 'fragrances-admin';
 const ADMIN_EMAIL = 'rajputfaraz086@gmail.com';
 
+const DEFAULT_THEME = {
+  heroHeadline: 'Fragrance',
+  heroHeadlineEm: 'that stays with you',
+  heroSubtext: "Discover a curated collection of the world's finest perfumes.",
+  heroButtonText: 'EXPLORE COLLECTION \u2192',
+  heroImage: '',
+  trust: [
+    { title: 'FREE SHIPPING', sub: 'on orders over $50' },
+    { title: '100% AUTHENTIC', sub: 'products' },
+    { title: 'PREMIUM QUALITY', sub: 'fragrances' },
+    { title: 'EASY RETURNS', sub: 'within 14 days' },
+  ],
+  bestHeading: 'BEST SELLERS',
+  storyHeading: 'More than a fragrance.',
+  storyText: 'A curated space for those who appreciate beauty in the details, elegance in simplicity, and luxury in every moment.',
+  storyImage: '',
+  subscribeEyebrow: 'STAY IN TOUCH',
+  subscribeHeading: 'Be the first to know about new arrivals and exclusive offers.',
+  colors: { primary: '#3a0f14', cream: '#f6efe6', gold: '#c9a86a', button: '#3a0f14' },
+  footerText: '\u00a9 2026 Fragrances In. All rights reserved.',
+};
+function mergeTheme(data) {
+  const d = data && typeof data === 'object' ? data : {};
+  return {
+    ...DEFAULT_THEME,
+    ...d,
+    colors: { ...DEFAULT_THEME.colors, ...(d.colors || {}) },
+    trust: Array.isArray(d.trust) && d.trust.length === 4 ? d.trust : DEFAULT_THEME.trust,
+  };
+}
+
+
 function imgSrc(image) {
   if (!image) return '';
   return image.startsWith('http') ? image : `${API_URL}${image}`;
@@ -59,17 +91,23 @@ export default function Admin({ onBack }) {
     return m ? m[1] : '';
   });
   const [resetForm, setResetForm] = useState({ next: '', confirm: '' });
+  const [themeForm, setThemeForm] = useState(DEFAULT_THEME);
+  const [themeMsg, setThemeMsg] = useState('');
+  const [themeSaving, setThemeSaving] = useState(false);
   const [resetMsg, setResetMsg] = useState('');
   const [pwMsg, setPwMsg] = useState('');
   const importRef = useRef(null);
 
   const headers = useCallback(() => ({ 'x-admin-password': sessionStorage.getItem('fi-admin-pw') || ADMIN_PASSWORD }), []);
 
+  const loadTheme = useCallback(() => {
+    fetch(`${API_URL}/api/theme`).then(r => r.json()).then(d => setThemeForm(mergeTheme(d))).catch(() => {});
+  }, []);
   const load = useCallback(() => {
     fetch(`${API_URL}/api/products`).then(r => r.json()).then(d => Array.isArray(d) && setProducts(d.map(norm))).catch(() => {});
     fetch(`${API_URL}/api/orders`, { headers: headers() }).then(r => r.json()).then(d => Array.isArray(d) && setOrders(d)).catch(() => {});
   }, [headers]);
-  useEffect(() => { if (authed) load(); }, [authed, load]);
+  useEffect(() => { if (authed) { load(); loadTheme(); } }, [authed, load, loadTheme]);
 
   const login = async (e) => {
     e.preventDefault();
@@ -231,6 +269,59 @@ export default function Admin({ onBack }) {
     } catch { setResetMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
 
+  const uploadThemeImage = async (file, field) => {
+    if (!file) return;
+    setThemeMsg('Uploading image…');
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await fetch(`${API_URL}/api/upload`, { method: 'POST', headers: headers(), body: fd });
+      if (!res.ok) throw new Error('Upload failed');
+      const data = await res.json();
+      setThemeForm(f => ({ ...f, [field]: data.url }));
+      setThemeMsg('Image uploaded — press Save Theme to apply it to the shop.');
+    } catch { setThemeMsg('Image upload failed. Try a smaller JPG/PNG, or paste an image link instead.'); }
+  };
+
+  const saveTheme = async (e) => {
+    if (e) e.preventDefault();
+    setThemeSaving(true);
+    setThemeMsg('Saving theme…');
+    try {
+      const res = await fetch(`${API_URL}/api/theme`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers() },
+        body: JSON.stringify(themeForm),
+      });
+      if (res.status === 401) { setThemeMsg('Not authorised — log out and log in again with the current password.'); setThemeSaving(false); return; }
+      if (res.status === 404) { setThemeMsg('Backend update is not live yet — Render is still deploying the new code. Wait a few minutes and try again.'); setThemeSaving(false); return; }
+      if (!res.ok) { setThemeMsg('Could not save the theme.'); setThemeSaving(false); return; }
+      setThemeMsg('Theme saved. Open Preview to see it on the shop — Vercel serves the same front end, so it applies as soon as the backend has it.');
+    } catch { setThemeMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
+    setThemeSaving(false);
+  };
+
+  const resetTheme = async () => {
+    if (!window.confirm('Reset the theme to the original luxury design?')) return;
+    setThemeForm(DEFAULT_THEME);
+    setThemeMsg('Saving the original theme…');
+    try {
+      const res = await fetch(`${API_URL}/api/theme`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers() },
+        body: JSON.stringify(DEFAULT_THEME),
+      });
+      setThemeMsg(res.ok ? 'Theme reset to the original luxury design.' : 'Could not reset the theme — try again.');
+    } catch { setThemeMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
+  };
+
+  const setTrust = (i, key, value) => {
+    setThemeForm(f => ({ ...f, trust: f.trust.map((t, j) => j === i ? { ...t, [key]: value } : t) }));
+  };
+  const setColor = (key, value) => {
+    setThemeForm(f => ({ ...f, colors: { ...f.colors, [key]: value } }));
+  };
+
   const changePassword = async (e) => {
     e.preventDefault();
     setPwMsg('');
@@ -324,8 +415,8 @@ export default function Admin({ onBack }) {
   })();
   const graphMax = Math.max(...graphDays.map(d => d.sales), 1);
   const graphCount = graphDays.reduce((n, d) => n + d.count, 0);
-  const titles = { dashboard: 'Dashboard', orders: 'Orders', products: 'Products', add: form.id ? 'Edit Product' : 'Create Product', settings: 'Settings' };
-  const nav = [['dashboard', 'Dashboard'], ['orders', 'Orders'], ['products', 'All Products'], ['add', 'Add Product'], ['settings', 'Settings']];
+  const titles = { dashboard: 'Dashboard', orders: 'Orders', products: 'Products', add: form.id ? 'Edit Product' : 'Create Product', settings: 'Settings', theme: 'Theme' };
+  const nav = [['dashboard', 'Dashboard'], ['orders', 'Orders'], ['products', 'All Products'], ['add', 'Add Product'], ['theme', 'Theme'], ['settings', 'Settings']];
 
   return (
     <div className="fi-adm">
@@ -478,6 +569,69 @@ export default function Admin({ onBack }) {
               <button type="submit">{form.id ? 'Save changes' : 'Add product — go live'}</button>
               {form.id && <button type="button" onClick={() => { setForm(EMPTY_FORM); setTab('products'); }}>Cancel edit</button>}
             </form>
+          </div>
+        )}
+
+        {tab === 'theme' && (
+          <div>
+            <h2>Theme Editor</h2>
+            <p>Change how the shop looks — no code needed. Press Save Theme when you are done, then Preview to see it.</p>
+            <p className="fi-note">Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. A permanent database is a later step. Images: upload a photo or paste a link below. This editor cannot generate AI images — there is no image-generation service connected.</p>
+            <h2>Hero</h2>
+            <form className="fi-admin-form" onSubmit={saveTheme}>
+              <label>Headline (first line)<input value={themeForm.heroHeadline} onChange={e => setThemeForm({ ...themeForm, heroHeadline: e.target.value })} /></label>
+              <label>Headline (second line, italic)<input value={themeForm.heroHeadlineEm} onChange={e => setThemeForm({ ...themeForm, heroHeadlineEm: e.target.value })} /></label>
+              <label>Subtext<textarea rows="2" value={themeForm.heroSubtext} onChange={e => setThemeForm({ ...themeForm, heroSubtext: e.target.value })} /></label>
+              <label>Button text<input value={themeForm.heroButtonText} onChange={e => setThemeForm({ ...themeForm, heroButtonText: e.target.value })} /></label>
+              <label>Hero image — upload (max 5 MB)
+                <input type="file" accept="image/*" onChange={e => uploadThemeImage(e.target.files[0], 'heroImage')} />
+              </label>
+              <input placeholder="Or paste a hero image link (https://…)" value={themeForm.heroImage} onChange={e => setThemeForm({ ...themeForm, heroImage: e.target.value })} />
+              {themeForm.heroImage && <img className="fi-theme-preview" src={imgSrc(themeForm.heroImage)} alt="Hero preview" />}
+              {!themeForm.heroImage && <p className="fi-note">No hero image set — the shop shows the bottle-on-silk design.</p>}
+              <h2>Trust strip</h2>
+              {themeForm.trust.map((t, i) => (
+                <div key={i} className="fi-theme-row">
+                  <label>Item {i + 1} title<input value={t.title} onChange={e => setTrust(i, 'title', e.target.value)} /></label>
+                  <label>Item {i + 1} text<input value={t.sub} onChange={e => setTrust(i, 'sub', e.target.value)} /></label>
+                </div>
+              ))}
+              <h2>Best Sellers</h2>
+              <label>Heading<input value={themeForm.bestHeading} onChange={e => setThemeForm({ ...themeForm, bestHeading: e.target.value })} /></label>
+              <h2>Story — “More than a fragrance”</h2>
+              <label>Heading<input value={themeForm.storyHeading} onChange={e => setThemeForm({ ...themeForm, storyHeading: e.target.value })} /></label>
+              <label>Text<textarea rows="3" value={themeForm.storyText} onChange={e => setThemeForm({ ...themeForm, storyText: e.target.value })} /></label>
+              <label>Story image — upload (max 5 MB)
+                <input type="file" accept="image/*" onChange={e => uploadThemeImage(e.target.files[0], 'storyImage')} />
+              </label>
+              <input placeholder="Or paste a story image link (https://…)" value={themeForm.storyImage} onChange={e => setThemeForm({ ...themeForm, storyImage: e.target.value })} />
+              {themeForm.storyImage && <img className="fi-theme-preview" src={imgSrc(themeForm.storyImage)} alt="Story preview" />}
+              {!themeForm.storyImage && <p className="fi-note">No story image set — the shop shows the flower-on-fabric design.</p>}
+              <h2>Subscribe</h2>
+              <label>Small heading<input value={themeForm.subscribeEyebrow} onChange={e => setThemeForm({ ...themeForm, subscribeEyebrow: e.target.value })} /></label>
+              <label>Heading<textarea rows="2" value={themeForm.subscribeHeading} onChange={e => setThemeForm({ ...themeForm, subscribeHeading: e.target.value })} /></label>
+              <h2>Colours</h2>
+              {[
+                ['primary', 'Primary — burgundy (top bar, hero, story, footer)'],
+                ['cream', 'Cream background (page, trust strip, hero button)'],
+                ['gold', 'Gold accent (headings, marks)'],
+                ['button', 'Button colour (Subscribe button)'],
+              ].map(([key, label]) => (
+                <div key={key} className="fi-theme-row">
+                  <label>{label}</label>
+                  <input type="color" value={themeForm.colors[key]} onChange={e => setColor(key, e.target.value)} aria-label={label} />
+                  <input type="text" value={themeForm.colors[key]} onChange={e => setColor(key, e.target.value)} aria-label={`${label} hex value`} />
+                </div>
+              ))}
+              <h2>Footer</h2>
+              <label>Footer text<input value={themeForm.footerText} onChange={e => setThemeForm({ ...themeForm, footerText: e.target.value })} /></label>
+              <div className="fi-theme-actions">
+                <button type="submit" disabled={themeSaving}>{themeSaving ? 'Saving…' : 'Save Theme'}</button>
+                <button type="button" onClick={() => window.open('https://fragrancesin.vercel.app/', '_blank')}>Preview</button>
+                <button type="button" onClick={resetTheme}>Reset to Defaults</button>
+              </div>
+            </form>
+            {themeMsg && <p className="fi-admin-msg">{themeMsg}</p>}
           </div>
         )}
 
