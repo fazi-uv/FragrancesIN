@@ -25,6 +25,8 @@ export default function App() {
   const [verify, setVerify] = useState(window.location.hash === '#verify');
   const [verifyCode, setVerifyCode] = useState('');
   const [verifyResult, setVerifyResult] = useState(null);
+  const [subEmail, setSubEmail] = useState('');
+  const [subMsg, setSubMsg] = useState('');
 
   useEffect(() => {
     const onHash = () => {
@@ -53,6 +55,14 @@ export default function App() {
     const found = products.find(p => (p.serial || '').trim().toLowerCase() === code);
     if (found && found.status !== 'Disabled') setVerifyResult({ status: 'ok', product: found });
     else setVerifyResult({ status: 'bad', message: found ? 'This code belongs to a product that is no longer available.' : 'Code not found — this is not an authentic Fragrances In product.' });
+  };
+
+  const doSubscribe = (e) => {
+    e.preventDefault();
+    if (!subEmail.includes('@')) { setSubMsg('Please enter a valid email address.'); return; }
+    try { localStorage.setItem('fi-subscribe', subEmail); } catch {}
+    setSubMsg('Thank you — you are on the list. We will email you about new arrivals and exclusive offers.');
+    setSubEmail('');
   };
 
   const visible = products.filter(p => p.status !== 'Disabled');
@@ -95,6 +105,7 @@ export default function App() {
 
   return (
     <div className="fi" id="top">
+      <div className="fi-topbar"><span>FREE SHIPPING ON ORDERS OVER $50</span><span className="fi-topbar-right"><a href="#shop">Search</a><a href="#admin">Account</a><button type="button" onClick={() => setCartOpen(true)}>Cart ({count})</button></span></div>
       <header className="fi-header">
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
         <nav className="fi-nav"><a href="#top">Home</a><a href="#shop">Shop</a><a href="#collection">Collection</a><a href="#about">About</a><a href="#verify">Verify Product</a></nav>
@@ -187,11 +198,48 @@ export default function App() {
       )}
 
       {!detail && !verify && (<>
-      <section className="fi-hero">
-        <p className="fi-eyebrow">LUXURY • MINIMAL • EYE-CATCHING</p>
-        <h1>Find a scent<br />that speaks<br />for you.</h1>
-        <p className="fi-sub">Ten signature fragrances. Clean bottles, honest prices, no noise.</p>
-        <a className="fi-cta" href="#shop">Shop the collection ↓</a>
+      <section className="fi-hero fi-hero-new">
+        <div className="fi-hero-copy">
+          <p className="fi-eyebrow">FRAGRANCES IN</p>
+          <h1>Fragrance<br /><em>that stays with you</em></h1>
+          <p className="fi-sub">Discover a curated collection of the world&apos;s finest perfumes.</p>
+          <a className="fi-cta" href="#shop">EXPLORE COLLECTION &rarr;</a>
+        </div>
+        <div className="fi-hero-visual" aria-hidden="true">
+          <span className="fi-hero-flower">&#10047;</span>
+          <div className="fi-hero-bottle" style={{ background: visible[0] ? visible[0].shade : '#111111' }}>
+            <span className="fi-hero-cap" />
+            <span className="fi-hero-label"><strong>FI</strong>FRAGRANCES IN</span>
+          </div>
+          <span className="fi-hero-flower fi-hero-flower-2">&#10047;</span>
+        </div>
+      </section>
+
+      <section className="fi-trust" aria-label="Why shop with us">
+        <div><span className="fi-trust-ic">&#128666;</span><strong>FREE SHIPPING</strong><span>on orders over $50</span></div>
+        <div><span className="fi-trust-ic">&#10003;</span><strong>100% AUTHENTIC</strong><span>products</span></div>
+        <div><span className="fi-trust-ic">&#9670;</span><strong>PREMIUM QUALITY</strong><span>fragrances</span></div>
+        <div><span className="fi-trust-ic">&#8635;</span><strong>EASY RETURNS</strong><span>within 14 days</span></div>
+      </section>
+
+      <section id="collection" className="fi-best">
+        <h2>BEST SELLERS</h2>
+        <div className="fi-grid fi-best-grid">
+          {visible.slice(0, 4).map(p => (
+            <article key={p.id} className="fi-card fi-best-card" onClick={() => openProduct(p)}>
+              {p.image ? (
+                <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
+              ) : (
+                <div className="fi-bottle" style={{ background: p.shade }}><span>FI</span>{p.tag && <em>{p.tag}</em>}</div>
+              )}
+              <h3>{p.name}</h3>
+              <p className="fi-best-brand">Fragrances In</p>
+              <p className="fi-best-notes">{p.notes}</p>
+              <p className="fi-stars" aria-label="Rated 5 out of 5">&#9733;&#9733;&#9733;&#9733;&#9733;</p>
+              <div className="fi-row"><strong>${p.price}.00</strong><button onClick={(e) => { e.stopPropagation(); add(p); }}>ADD TO CART</button></div>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section id="shop" className="fi-shop">
@@ -223,9 +271,29 @@ export default function App() {
         {shown.length === 0 && <p className="fi-empty">No products in this filter yet.</p>}
       </section>
 
-      <section id="about" className="fi-about">
-        <h2>Simple luxury.</h2>
-        <p>Black, cream and gold. Nothing extra — just the fragrance, the bottle, and you.</p>
+      <section id="about" className="fi-story">
+        <div className="fi-story-copy">
+          <p className="fi-eyebrow">FRAGRANCES IN</p>
+          <h2>More than a fragrance.</h2>
+          <p>A curated space for those who appreciate beauty in the details, elegance in simplicity, and luxury in every moment.</p>
+          <a className="fi-cta fi-cta-light" href="#shop">ABOUT US &rarr;</a>
+        </div>
+        <div className="fi-story-visual" aria-hidden="true">
+          <span className="fi-hero-flower">&#10047;</span>
+          <div className="fi-story-silk" />
+        </div>
+      </section>
+
+      <section className="fi-subscribe">
+        <div>
+          <p className="fi-eyebrow">STAY IN TOUCH</p>
+          <h2>Be the first to know about new arrivals and exclusive offers.</h2>
+        </div>
+        <form className="fi-subscribe-form" onSubmit={doSubscribe}>
+          <input type="email" placeholder="Your email address" value={subEmail} onChange={e => setSubEmail(e.target.value)} aria-label="Email address" />
+          <button type="submit">SUBSCRIBE</button>
+        </form>
+        {subMsg && <p className="fi-note fi-sub-msg">{subMsg}</p>}
       </section>
       </>)}
 
@@ -252,7 +320,14 @@ export default function App() {
           )}
         </aside>
       )}
-      <footer className="fi-footer">© Fragrances In — fragrancesin.com</footer>
+      <footer className="fi-footer fi-footer-new">
+        <div className="fi-footer-top">
+          <div className="fi-footer-brand"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
+          <nav className="fi-footer-nav"><a href="#top">Home</a><a href="#shop">Shop</a><a href="#collection">Collection</a><a href="#about">About</a><a href="#verify">Verify Product</a></nav>
+          <div className="fi-footer-social"><span aria-label="Instagram">IG</span><span aria-label="Pinterest">P</span><span aria-label="X">X</span></div>
+        </div>
+        <div className="fi-footer-bottom"><span>&copy; 2026 Fragrances In. All rights reserved.</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
+      </footer>
     </div>
   );
 }
