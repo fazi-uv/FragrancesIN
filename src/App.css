@@ -94,3 +94,18 @@
   .fi-mobile-menu p { margin: 10px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #888; }
   .fi-mobile-bag { font-weight: bold !important; border-top: 1px solid #eee !important; margin-top: 8px; padding-top: 14px !important; }
 }
+
+/* Product detail page */
+.fi-detail { max-width: 960px; margin: 0 auto; padding: 32px 20px 60px; }
+.fi-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 16px; }
+.fi-detail-img { width: 100%; border-radius: 16px; object-fit: cover; }
+.fi-detail-bottle { height: 340px; border-radius: 16px; }
+.fi-detail h1 { font-size: 34px; margin: 8px 0; }
+.fi-detail-notes { color: #666; }
+.fi-detail-price { font-size: 24px; font-weight: bold; }
+.fi-detail-desc { line-height: 1.6; white-space: pre-line; }
+.fi-detail-qty { margin: 16px 0; }
+.fi-detail .fi-checkout { display: block; width: 100%; text-align: center; }
+.fi-card { cursor: pointer; }
+.fi-admin-form textarea { padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; font-family: inherit; }
+@media (max-width: 640px) { .fi-detail-grid { grid-template-columns: 1fr; } }

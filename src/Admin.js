@@ -21,7 +21,7 @@ export default function Admin({ onBack }) {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [msg, setMsg] = useState('');
-  const [form, setForm] = useState({ name: '', price: '', notes: '', tag: '', shade: '#111111', image: '' });
+  const [form, setForm] = useState({ name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '' });
   const [uploading, setUploading] = useState(false);
 
   const headers = { 'x-admin-password': ADMIN_PASSWORD };
@@ -61,13 +61,13 @@ export default function Admin({ onBack }) {
     try {
       const res = await fetch(`${API_URL}/api/products`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify({ name: form.name, price: Number(form.price), notes: form.notes, tag: form.tag, shade: form.shade, image: form.image }),
+        body: JSON.stringify({ name: form.name, price: Number(form.price), notes: form.notes, tag: form.tag, shade: form.shade, image: form.image, description: form.description }),
       });
       if (res.status === 401) { setMsg('Password changed on the server? Log out and log in again with the new password.'); return; }
       if (!res.ok) throw new Error('Save failed');
       const p = await res.json();
       setMsg(`"${p.name}" is live on the shop now.`);
-      setForm({ name: '', price: '', notes: '', tag: '', shade: '#111111', image: '' });
+      setForm({ name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '' });
       load(); setTab('products');
     } catch { setMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
@@ -147,6 +147,7 @@ export default function Admin({ onBack }) {
             <input placeholder="Product name, e.g. Fragrance 11 — Amber" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
             <input placeholder="Price, e.g. 55" type="number" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
             <input placeholder="Notes, e.g. Oud • Amber • Vanilla" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
+            <textarea placeholder="Description — full details about this fragrance (shown on its own product page)" rows="4" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
             <input placeholder="Tag (optional): Best Seller / New / Luxury" value={form.tag} onChange={e => setForm({ ...form, tag: e.target.value })} />
             <label>Colour <input type="color" value={form.shade} onChange={e => setForm({ ...form, shade: e.target.value })} /></label>
             <label>Product image — upload from your phone/computer

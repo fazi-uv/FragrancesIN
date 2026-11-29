@@ -17,9 +17,19 @@ export default function App() {
   const [orderMsg, setOrderMsg] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [admin, setAdmin] = useState(window.location.hash === '#admin');
+  const [detailId, setDetailId] = useState(() => {
+    const m = window.location.hash.match(/^#product-(\d+)$/);
+    return m ? Number(m[1]) : null;
+  });
+  const [detailQty, setDetailQty] = useState(1);
 
   useEffect(() => {
-    const onHash = () => setAdmin(window.location.hash === '#admin');
+    const onHash = () => {
+      setAdmin(window.location.hash === '#admin');
+      const m = window.location.hash.match(/^#product-(\d+)$/);
+      setDetailId(m ? Number(m[1]) : null);
+      setDetailQty(1);
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -37,10 +47,14 @@ export default function App() {
 
   if (admin) return <Admin onBack={() => { window.location.hash = ''; setAdmin(false); }} />;
 
-  const add = (p) => {
+  const detail = detailId ? products.find(p => p.id === detailId) : null;
+  const openProduct = (p) => { window.location.hash = `product-${p.id}`; window.scrollTo(0, 0); };
+  const closeProduct = () => { window.location.hash = ''; };
+
+  const add = (p, qty = 1) => {
     setCart(c => {
       const f = c.find(i => i.id === p.id);
-      return f ? c.map(i => i.id === p.id ? { ...i, qty: i.qty + 1 } : i) : [...c, { ...p, qty: 1 }];
+      return f ? c.map(i => i.id === p.id ? { ...i, qty: i.qty + qty } : i) : [...c, { ...p, qty }];
     });
     setCartOpen(true);
   };
@@ -89,6 +103,46 @@ export default function App() {
         </nav>
       )}
 
+      {detail && (
+        <section className="fi-detail">
+          <button className="fi-admin-back" onClick={closeProduct}>← Back to the collection</button>
+          <div className="fi-detail-grid">
+            {detail.image ? (
+              <img className="fi-detail-img" src={detail.image.startsWith('http') ? detail.image : `https://fragrancesin.onrender.com${detail.image}`} alt={detail.name} />
+            ) : (
+              <div className="fi-bottle fi-detail-bottle" style={{ background: detail.shade }}><span>FI</span>{detail.tag && <em>{detail.tag}</em>}</div>
+            )}
+            <div>
+              {detail.tag && <p className="fi-eyebrow">{detail.tag}</p>}
+              <h1>{detail.name}</h1>
+              <p className="fi-detail-notes">{detail.notes}</p>
+              <p className="fi-detail-price">${detail.price}</p>
+              {detail.description && <p className="fi-detail-desc">{detail.description}</p>}
+              <div className="fi-qty fi-detail-qty">
+                <button onClick={() => setDetailQty(q => Math.max(1, q - 1))}>−</button><span>{detailQty}</span><button onClick={() => setDetailQty(q => q + 1)}>+</button>
+              </div>
+              <button className="fi-checkout" onClick={() => add(detail, detailQty)}>Add to bag — ${detail.price * detailQty}</button>
+              <p className="fi-note">Free delivery over $75 · Payments: Stripe / PayPal — direct to your account.</p>
+            </div>
+          </div>
+          <h2>You may also like</h2>
+          <div className="fi-grid">
+            {products.filter(p => p.id !== detail.id).slice(0, 3).map(p => (
+              <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
+                {p.image ? (
+                  <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} /></div>
+                ) : (
+                  <div className="fi-bottle" style={{ background: p.shade }}><span>FI</span></div>
+                )}
+                <h3>{p.name}</h3><p>{p.notes}</p>
+                <div className="fi-row"><strong>${p.price}</strong><button onClick={(e) => { e.stopPropagation(); add(p); }}>Add to bag</button></div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!detail && (<>
       <section className="fi-hero">
         <p className="fi-eyebrow">LUXURY • MINIMAL • EYE-CATCHING</p>
         <h1>Find a scent<br />that speaks<br />for you.</h1>
@@ -107,7 +161,7 @@ export default function App() {
         </div>
         <div className="fi-grid">
           {shown.map(p => (
-            <article key={p.id} className="fi-card">
+            <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
               {p.image ? (
                 <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
               ) : (
@@ -118,7 +172,7 @@ export default function App() {
               )}
               <h3>{p.name}</h3>
               <p>{p.notes}</p>
-              <div className="fi-row"><strong>${p.price}</strong><button onClick={() => add(p)}>Add to bag</button></div>
+              <div className="fi-row"><strong>${p.price}</strong><button onClick={(e) => { e.stopPropagation(); add(p); }}>Add to bag</button></div>
             </article>
           ))}
         </div>
@@ -129,6 +183,7 @@ export default function App() {
         <h2>Simple luxury.</h2>
         <p>Black, cream and gold. Nothing extra — just the fragrance, the bottle, and you.</p>
       </section>
+      </>)}
 
       {cartOpen && (
         <aside className="fi-cart">
