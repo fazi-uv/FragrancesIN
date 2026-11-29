@@ -15,6 +15,7 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [filter, setFilter] = useState('All');
   const [orderMsg, setOrderMsg] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [admin, setAdmin] = useState(window.location.hash === '#admin');
 
   useEffect(() => {
@@ -66,10 +67,27 @@ export default function App() {
   return (
     <div className="fi">
       <header className="fi-header">
+        <button className="fi-menu-btn" aria-label="Menu" onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
         <nav className="fi-nav"><a href="#shop">Shop</a><a href="#collection">Collection</a><a href="#about">About</a></nav>
         <div className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
-        <button className="fi-cart-btn" onClick={() => setCartOpen(!cartOpen)}>Bag ({count}) — ${total}</button>
+        <button className="fi-cart-btn" onClick={() => setCartOpen(!cartOpen)} aria-label="Your bag">
+          <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
+          <span className="fi-cart-text">Bag ({count}) — ${total}</span>
+          {count > 0 && <span className="fi-cart-count">{count}</span>}
+        </button>
       </header>
+      {menuOpen && (
+        <nav className="fi-mobile-menu">
+          <a href="#shop" onClick={() => setMenuOpen(false)}>Shop</a>
+          <a href="#collection" onClick={() => setMenuOpen(false)}>Collection</a>
+          <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
+          <p>Categories</p>
+          {['All', 'Best Seller', 'New', 'Luxury'].map(f => (
+            <button key={f} onClick={() => { setFilter(f); setMenuOpen(false); document.getElementById('shop')?.scrollIntoView(); }}>{f}</button>
+          ))}
+          <button className="fi-mobile-bag" onClick={() => { setMenuOpen(false); setCartOpen(true); }}>🛍 Bag ({count}) — ${total}</button>
+        </nav>
+      )}
 
       <section className="fi-hero">
         <p className="fi-eyebrow">LUXURY • MINIMAL • EYE-CATCHING</p>
@@ -90,10 +108,14 @@ export default function App() {
         <div className="fi-grid">
           {shown.map(p => (
             <article key={p.id} className="fi-card">
-              <div className="fi-bottle" style={{ background: p.shade }}>
-                <span>FI</span>
-                {p.tag && <em>{p.tag}</em>}
-              </div>
+              {p.image ? (
+                <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
+              ) : (
+                <div className="fi-bottle" style={{ background: p.shade }}>
+                  <span>FI</span>
+                  {p.tag && <em>{p.tag}</em>}
+                </div>
+              )}
               <h3>{p.name}</h3>
               <p>{p.notes}</p>
               <div className="fi-row"><strong>${p.price}</strong><button onClick={() => add(p)}>Add to bag</button></div>
@@ -131,7 +153,7 @@ export default function App() {
           )}
         </aside>
       )}
-      <footer className="fi-footer">© Fragrances In — fragrancesin.com · <a href="#admin">Admin</a></footer>
+      <footer className="fi-footer">© Fragrances In — fragrancesin.com</footer>
     </div>
   );
 }

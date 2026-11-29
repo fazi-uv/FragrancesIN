@@ -37,6 +37,16 @@ Note: the JSON file database resets if Render restarts a free service
 with a fresh disk. For permanent storage, the next step is MongoDB Atlas
 (free) or Render Postgres — the API routes stay the same.
 
+## Admin panel — password + image upload
+
+Admin writes need the password in the `x-admin-password` header:
+`POST/PUT/DELETE /api/products`, `POST /api/upload`, `GET /api/orders`.
+Set `ADMIN_PASSWORD` in Render (and `REACT_APP_ADMIN_PASSWORD` in Vercel
+to the same value). Default starter password is `fragrances-admin` — change it.
+Images: `POST /api/upload` (form field `image`, max 5 MB) returns
+`{ "url": "/uploads/<file>" }`, served at `/uploads/...`. On Render free
+plan the disk can reset on restart, so keep your originals.
+
 ## Order emails — one email per order
 
 `POST /api/orders` saves the order and then tries to email it to you.

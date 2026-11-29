@@ -58,3 +58,37 @@
 .fi-admin-list button { padding: 4px 10px; margin-left: 8px; }
 .fi-admin-msg { background: #f5f0e6; padding: 10px 14px; border-radius: 8px; }
 .fi-admin-back { background: none !important; color: #111 !important; padding: 0 !important; text-decoration: underline; }
+
+/* Professional admin panel */
+.fi-admin { max-width: 860px; }
+.fi-admin-top { display: flex; justify-content: space-between; }
+.fi-admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 8px; }
+.fi-admin-tabs button { padding: 10px 16px; border: 1px solid #ccc; border-radius: 20px; background: #fff; color: #111; cursor: pointer; font-size: 15px; }
+.fi-admin-tabs button.active { background: #111; color: #fff; border-color: #111; }
+.fi-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+.fi-stat { background: #f5f0e6; border-radius: 12px; padding: 16px; text-align: center; }
+.fi-stat strong { display: block; font-size: 26px; }
+.fi-stat span { font-size: 13px; color: #666; }
+.fi-admin-err { color: #b00020; }
+.fi-admin-preview { max-width: 220px; border-radius: 12px; margin-top: 8px; }
+.fi-admin-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; vertical-align: middle; margin-right: 10px; }
+.fi-photo img { width: 100%; height: 220px; object-fit: cover; display: block; border-radius: 12px 12px 0 0; }
+.fi-photo { position: relative; }
+.fi-photo em { position: absolute; top: 10px; right: 10px; background: #111; color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 20px; }
+
+/* Mobile header: hamburger (three lines) + centred logo + cart icon */
+.fi-menu-btn { display: none; grid-column: 1; justify-self: start; background: none; border: 0; cursor: pointer; padding: 8px; }
+.fi-menu-btn span { display: block; width: 22px; height: 2px; background: #111; margin: 5px 0; }
+.fi-cart-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.fi-cart-icon { flex: none; }
+.fi-cart-count { position: absolute; top: -7px; right: -7px; background: #c9a86a; color: #111; font-size: 11px; font-weight: bold; min-width: 18px; height: 18px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+.fi-mobile-menu { display: none; }
+@media (max-width: 640px) {
+  .fi-menu-btn { display: block; }
+  .fi-cart-btn { padding: 8px 10px; }
+  .fi-cart-text { display: none; }
+  .fi-mobile-menu { display: flex; flex-direction: column; gap: 4px; background: #fff; border-bottom: 1px solid #e8e0d5; padding: 10px 18px 16px; position: sticky; top: 57px; z-index: 9; }
+  .fi-mobile-menu a, .fi-mobile-menu button { text-align: left; background: none; border: 0; font-size: 15px; padding: 8px 0; color: #111; text-decoration: none; cursor: pointer; }
+  .fi-mobile-menu p { margin: 10px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #888; }
+  .fi-mobile-bag { font-weight: bold !important; border-top: 1px solid #eee !important; margin-top: 8px; padding-top: 14px !important; }
+}
