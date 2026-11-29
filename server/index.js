@@ -10,6 +10,7 @@ const path = require('path');
 const multer = require('multer');
 const crypto = require('crypto');
 const { sendOrderEmail, sendResetEmail, sendContactEmail, isConfigured } = require('./email');
+const { generateSection } = require('./ai-generate');
 
 const app = express();
 app.use(cors());
@@ -20,6 +21,32 @@ const DB_FILE = path.join(__dirname, 'data', 'fragrance-database.json');
 const ORDERS_FILE = path.join(__dirname, 'data', 'orders.json');
 const SETTINGS_FILE = path.join(__dirname, 'data', 'settings.json');
 const THEME_FILE = path.join(__dirname, 'data', 'theme.json');
+const COLLECTIONS_FILE = path.join(__dirname, 'data', 'collections.json');
+// Seeded collections — created the first time /api/collections is
+// read, so the shop and admin always have the four starter
+// collections even before the owner adds their own.
+const DEFAULT_COLLECTIONS = [
+  { id: 1, name: 'Best Sellers', description: 'Our most-loved fragrances, chosen by customers.', image: '' },
+  { id: 2, name: 'New Arrivals', description: 'The latest additions to the collection.', image: '' },
+  { id: 3, name: 'Luxury', description: 'Our most premium, indulgent fragrances.', image: '' },
+  { id: 4, name: 'Signature', description: 'The signature Fragrances In scents.', image: '' },
+];
+function normCollection(c) {
+  return {
+    id: c.id,
+    name: String(c.name || '').trim(),
+    description: typeof c.description === 'string' ? c.description : '',
+    image: typeof c.image === 'string' ? c.image : '',
+  };
+}
+function readCollections() {
+  const list = readJson(COLLECTIONS_FILE, null);
+  if (!Array.isArray(list) || !list.length) {
+    writeJson(COLLECTIONS_FILE, DEFAULT_COLLECTIONS);
+    return DEFAULT_COLLECTIONS.map(normCollection);
+  }
+  return list.map(normCollection).filter(c => c.name);
+}
 
 // Admin password — change it in Render: ADMIN_PASSWORD=<your password>
 // Default is only a starter; set your own in Render and in Vercel
@@ -90,6 +117,7 @@ function normProduct(p) {
     stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0),
     category: p.category || '',
     serial: typeof p.serial === 'string' ? p.serial.trim() : '',
+    collection: typeof p.collection === 'string' ? p.collection : '',
   };
 }
 
@@ -161,6 +189,33 @@ app.post('/api/admin/reset-password', (req, res) => {
 // Stored in server/data/theme.json. On the Render free plan the
 // disk can reset on restart/redeploy, so a saved theme can be lost
 // — a permanent database is the later step.
+// "Add with AI" — the Theme editor sends a plain-words prompt plus
+// where it should go (anchor) and what it edits (target, if any).
+// With no OPENAI_API_KEY set this uses the built-in template matcher
+// in server/ai-generate.js, so it works immediately. With the key set
+// in Render it asks the model first and validates the reply the same
+// way. Admin-only; never returns or accepts an API key.
+app.post('/api/ai-generate', requireAdmin, async (req, res) => {
+  const { prompt, anchor, target } = req.body || {};
+  if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+    return res.status(400).json({ error: 'Tell the AI what to add or change.' });
+  }
+  try {
+    const result = await generateSection({
+      prompt: prompt.trim(),
+      anchor: typeof anchor === 'string' ? anchor : 'hero',
+      target: target && typeof target === 'object' ? target : null,
+      theme: readJson(THEME_FILE, {}),
+      products: readJson(DB_FILE, []).map(normProduct),
+      collections: readCollections(),
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('AI generate failed:', err.message);
+    res.status(500).json({ error: 'Could not generate — try again, or reword your request.' });
+  }
+});
+
 app.get('/api/theme', (req, res) => {
   res.json(readJson(THEME_FILE, {}));
 });
@@ -188,7 +243,7 @@ app.get('/api/products/:id', (req, res) => {
 // Add a product — paste name, price, notes here and it goes live
 // once the front end reads from this API. Admin-only.
 app.post('/api/products', requireAdmin, (req, res) => {
-  const { name, price, notes, tag, shade, image, description, stock, category, status, serial } = req.body || {};
+  const { name, price, notes, tag, shade, image, description, stock, category, status, serial, collection } = req.body || {};
   if (!name || price === undefined) {
     return res.status(400).json({ error: 'name and price are required' });
   }
@@ -196,7 +251,7 @@ app.post('/api/products', requireAdmin, (req, res) => {
   const product = normProduct({
     id: products.length ? Math.max(...products.map(p => p.id)) + 1 : 1,
     name, price: Number(price), notes: notes || '', tag: tag || '', shade: shade || '#111111', image: image || '', description: description || '',
-    stock, category, status, serial,
+    stock, category, status, serial, collection,
   });
   products.push(product);
   writeJson(DB_FILE, products);
@@ -220,6 +275,66 @@ app.delete('/api/products/:id', requireAdmin, (req, res) => {
   const next = products.filter(x => String(x.id) !== String(req.params.id));
   if (next.length === products.length) return res.status(404).json({ error: 'Product not found' });
   writeJson(DB_FILE, next);
+  res.json({ ok: true });
+});
+
+// Collections — groups of products (e.g. Best Sellers, Luxury).
+// GET is public (the shop reads it); writes are admin-only.
+// Products carry a `collection` field holding the collection name,
+// so renaming a collection renames it on its products, and deleting
+// a collection clears it from its products (they stay live, under
+// "All"). Stored in server/data/collections.json.
+app.get('/api/collections', (req, res) => {
+  res.json(readCollections());
+});
+
+app.post('/api/collections', requireAdmin, (req, res) => {
+  const { name, description, image } = req.body || {};
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Collection name is required' });
+  const collections = readCollections();
+  const collection = normCollection({
+    id: collections.length ? Math.max(...collections.map(c => c.id)) + 1 : 1,
+    name: String(name).trim(), description, image,
+  });
+  collections.push(collection);
+  writeJson(COLLECTIONS_FILE, collections);
+  res.status(201).json(collection);
+});
+
+app.put('/api/collections/:id', requireAdmin, (req, res) => {
+  const collections = readCollections();
+  const i = collections.findIndex(x => String(x.id) === String(req.params.id));
+  if (i === -1) return res.status(404).json({ error: 'Collection not found' });
+  const oldName = collections[i].name;
+  const body = { ...req.body };
+  delete body.id;
+  collections[i] = normCollection({ ...collections[i], ...body });
+  if (!collections[i].name) return res.status(400).json({ error: 'Collection name is required' });
+  writeJson(COLLECTIONS_FILE, collections);
+  // Renaming a collection renames it on every product in it.
+  if (collections[i].name !== oldName) {
+    const products = readJson(DB_FILE, []);
+    let changed = false;
+    for (const p of products) {
+      if ((p.collection || '') === oldName) { p.collection = collections[i].name; changed = true; }
+    }
+    if (changed) writeJson(DB_FILE, products);
+  }
+  res.json(collections[i]);
+});
+
+app.delete('/api/collections/:id', requireAdmin, (req, res) => {
+  const collections = readCollections();
+  const found = collections.find(x => String(x.id) === String(req.params.id));
+  if (!found) return res.status(404).json({ error: 'Collection not found' });
+  writeJson(COLLECTIONS_FILE, collections.filter(x => String(x.id) !== String(req.params.id)));
+  // Its products stay live — they just lose the collection.
+  const products = readJson(DB_FILE, []);
+  let changed = false;
+  for (const p of products) {
+    if ((p.collection || '') === found.name) { p.collection = ''; changed = true; }
+  }
+  if (changed) writeJson(DB_FILE, products);
   res.json({ ok: true });
 });
 

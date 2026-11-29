@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { normalizeSections, newSectionId, CustomSectionsAt, AI_ANCHORS } from './CustomSections';
 
 const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.com';
 // Admin password: set REACT_APP_ADMIN_PASSWORD in Vercel and
@@ -31,6 +32,9 @@ const DEFAULT_THEME = {
   topbarText: 'FREE SHIPPING ON ORDERS OVER $50',
   logoText: 'FRAGRANCES IN',
   headerBg: '#ffffff',
+  heroHeadingSize: 'normal',
+  heroHeadingColor: '',
+  customSections: [],
   menu: [
     { label: 'Home', href: '#top' },
     { label: 'Shop', href: '#shop' },
@@ -54,6 +58,9 @@ function mergeTheme(data) {
     topbarText: typeof d.topbarText === 'string' && d.topbarText.trim() ? d.topbarText : DEFAULT_THEME.topbarText,
     logoText: typeof d.logoText === 'string' && d.logoText.trim() ? d.logoText : DEFAULT_THEME.logoText,
     headerBg: typeof d.headerBg === 'string' && d.headerBg.trim() ? d.headerBg : DEFAULT_THEME.headerBg,
+    heroHeadingSize: d.heroHeadingSize === 'large' ? 'large' : 'normal',
+    heroHeadingColor: typeof d.heroHeadingColor === 'string' ? d.heroHeadingColor : '',
+    customSections: normalizeSections(d.customSections),
     menu: menuList.length ? menuList : DEFAULT_THEME.menu,
   };
 }
@@ -64,7 +71,7 @@ function imgSrc(image) {
   return image.startsWith('http') ? image : `${API_URL}${image}`;
 }
 function norm(p) {
-  return { ...p, status: p.status === 'Disabled' ? 'Disabled' : 'Available', stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0), category: p.category || '', serial: p.serial || '' };
+  return { ...p, status: p.status === 'Disabled' ? 'Disabled' : 'Available', stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0), category: p.category || '', serial: p.serial || '', collection: p.collection || '' };
 }
 // Password field with a show/hide (eye) toggle. Each instance keeps its
 // own toggle state, so login and each Change Password field toggle
@@ -81,7 +88,17 @@ function PwField({ value, onChange, placeholder, autoComplete, label, autoFocus 
   );
 }
 
-const EMPTY_FORM = { id: null, name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '', stock: '', category: '', status: 'Available', serial: '' };
+const EMPTY_FORM = { id: null, name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '', stock: '', category: '', status: 'Available', serial: '', collection: '' };
+
+// Starter collections, used until the backend answers — the same four
+// the backend seeds in server/data/collections.json.
+const DEFAULT_COLLECTIONS = [
+  { id: 1, name: 'Best Sellers', description: 'Our most-loved fragrances, chosen by customers.', image: '' },
+  { id: 2, name: 'New Arrivals', description: 'The latest additions to the collection.', image: '' },
+  { id: 3, name: 'Luxury', description: 'Our most premium, indulgent fragrances.', image: '' },
+  { id: 4, name: 'Signature', description: 'The signature Fragrances In scents.', image: '' },
+];
+const EMPTY_COLLECTION = { id: null, name: '', description: '', image: '' };
 
 const PREVIEW_ICONS = ['\uD83D\uDE9A', '\u2713', '\u25C6', '\u21BB'];
 // Live homepage preview for the Theme Editor — and the editor itself.
@@ -90,7 +107,7 @@ const PREVIEW_ICONS = ['\uD83D\uDE9A', '\u2713', '\u25C6', '\u21BB'];
 // to that element (no side bar); typing there updates the draft theme
 // instantly in the preview. Preview-only: its buttons and links do
 // nothing (no navigation, nothing added to a bag).
-function ThemePreview({ theme, products, editable, selected, onPick }) {
+function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, onPickSection, selectedSectionId }) {
   const visible = (products || []).filter(p => p.status !== 'Disabled');
   const best = visible.slice(0, 4);
   const colors = theme.colors || {};
@@ -103,6 +120,17 @@ function ThemePreview({ theme, products, editable, selected, onPick }) {
     title: 'Click to edit',
     style: { ...(baseStyle || {}), ...(selected === key ? { outline: '3px solid #2563eb', outlineOffset: '3px', borderRadius: '4px' } : {}) },
   } : {};
+  // "Add with AI" gap between sections — edit mode only. Hovering a
+  // gap shows the button; clicking it opens the small AI prompt box
+  // anchored right there (no sidebar, no new tab).
+  const aiZone = (anchor) => editable ? (
+    <div className="fi-ai-zone" onClick={e => e.stopPropagation()}>
+      <button type="button" className="fi-ai-add-btn" onClick={e => { e.stopPropagation(); onAiAdd(anchor, e); }} title="Add a section here with AI">✦ Add with AI</button>
+    </div>
+  ) : null;
+  const aiSections = (anchor) => (
+    <CustomSectionsAt sections={theme.customSections} after={anchor} products={products} imgSrc={imgSrc} colors={colors} editable={editable} selectedId={selectedSectionId} onPick={onPickSection} previewOnly />
+  );
   return (
     <div className="fi fi-theme-live" style={{ '--fi-primary': colors.primary, '--fi-cream': colors.cream, '--fi-gold': colors.gold, '--fi-button': colors.button }}>
       <div className="fi-topbar" {...pick('topbar')}><span>{theme.topbarText}</span></div>
@@ -111,10 +139,12 @@ function ThemePreview({ theme, products, editable, selected, onPick }) {
         <span {...pick('logoText')}><span className="fi-mark">FI</span> {theme.logoText}</span>
         <span>Bag</span>
       </div>
+      {aiZone('top')}
+      {aiSections('top')}
       <section className="fi-hero fi-hero-new" {...pick('colors')}>
         <div className="fi-hero-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>
-          <h1 {...pick('heroHeadline')}>{theme.heroHeadline}<br /><em>{theme.heroHeadlineEm}</em></h1>
+          <h1 className={theme.heroHeadingSize === 'large' ? 'fi-hero-large' : ''} {...pick('heroHeadline', theme.heroHeadingColor ? { color: theme.heroHeadingColor } : undefined)}>{theme.heroHeadline}<br /><em>{theme.heroHeadlineEm}</em></h1>
           <p className="fi-sub" {...pick('heroSubtext')}>{theme.heroSubtext}</p>
           <span className="fi-cta" {...pick('heroButtonText')}>{theme.heroButtonText}</span>
         </div>
@@ -133,11 +163,15 @@ function ThemePreview({ theme, products, editable, selected, onPick }) {
           )}
         </div>
       </section>
+      {aiZone('hero')}
+      {aiSections('hero')}
       <section className="fi-trust" aria-label="Why shop with us">
         {theme.trust.map((t, i) => (
           <div key={i} {...pick(`trust:${i}`)}><span className="fi-trust-ic">{PREVIEW_ICONS[i] || '\u2713'}</span><strong>{t.title}</strong><span>{t.sub}</span></div>
         ))}
       </section>
+      {aiZone('trust')}
+      {aiSections('trust')}
       <section className="fi-best">
         <h2 {...pick('bestHeading')}>{theme.bestHeading}</h2>
         <div className="fi-grid">
@@ -155,6 +189,8 @@ function ThemePreview({ theme, products, editable, selected, onPick }) {
           ))}
         </div>
       </section>
+      {aiZone('best')}
+      {aiSections('best')}
       <section className="fi-story">
         <div className="fi-story-copy" {...pick('colors')}>
           <p className="fi-eyebrow">FRAGRANCES IN</p>
@@ -173,6 +209,8 @@ function ThemePreview({ theme, products, editable, selected, onPick }) {
           )}
         </div>
       </section>
+      {aiZone('story')}
+      {aiSections('story')}
       <section className="fi-subscribe">
         <div>
           <p className="fi-eyebrow" {...pick('subscribeEyebrow')}>{theme.subscribeEyebrow}</p>
@@ -183,6 +221,10 @@ function ThemePreview({ theme, products, editable, selected, onPick }) {
           <button type="submit" {...pick('colors')}>SUBSCRIBE</button>
         </form>
       </section>
+      {aiZone('subscribe')}
+      {aiSections('subscribe')}
+      {aiZone('footer')}
+      {aiSections('footer')}
       <footer className="fi-footer fi-footer-new">
         <div className="fi-footer-top">
           <div className="fi-footer-brand"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
@@ -204,6 +246,11 @@ export default function Admin({ onBack }) {
   const [pwErr, setPwErr] = useState('');
   const [tab, setTab] = useState('products');
   const [products, setProducts] = useState([]);
+  const [collections, setCollections] = useState(DEFAULT_COLLECTIONS);
+  const [colForm, setColForm] = useState(EMPTY_COLLECTION);
+  const [colMsg, setColMsg] = useState('');
+  const [colFilter, setColFilter] = useState('All');
+  const [colUploading, setColUploading] = useState(false);
   const [orders, setOrders] = useState([]);
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
@@ -227,6 +274,10 @@ export default function Admin({ onBack }) {
   // Click-to-edit: which preview element is being edited, and where its
   // small editor panel sits on screen (anchored to the clicked element).
   const [editPop, setEditPop] = useState(null);
+  // "Add with AI" / "Edit with AI": the small prompt box anchored at
+  // the gap or element the user clicked — same idea, no sidebar.
+  // { anchor, targetKey, targetSectionId, x, y, prompt, busy, result, error }
+  const [aiPop, setAiPop] = useState(null);
   const [resetMsg, setResetMsg] = useState('');
   const [pwMsg, setPwMsg] = useState('');
   const importRef = useRef(null);
@@ -236,11 +287,14 @@ export default function Admin({ onBack }) {
   const loadTheme = useCallback(() => {
     fetch(`${API_URL}/api/theme`).then(r => r.json()).then(d => setThemeForm(mergeTheme(d))).catch(() => {});
   }, []);
+  const loadCollections = useCallback(() => {
+    fetch(`${API_URL}/api/collections`).then(r => r.json()).then(d => Array.isArray(d) && d.length && setCollections(d)).catch(() => {});
+  }, []);
   const load = useCallback(() => {
     fetch(`${API_URL}/api/products`).then(r => r.json()).then(d => Array.isArray(d) && setProducts(d.map(norm))).catch(() => {});
     fetch(`${API_URL}/api/orders`, { headers: headers() }).then(r => r.json()).then(d => Array.isArray(d) && setOrders(d)).catch(() => {});
   }, [headers]);
-  useEffect(() => { if (authed) { load(); loadTheme(); } }, [authed, load, loadTheme]);
+  useEffect(() => { if (authed) { load(); loadTheme(); loadCollections(); } }, [authed, load, loadTheme, loadCollections]);
 
   const login = async (e) => {
     e.preventDefault();
@@ -285,7 +339,7 @@ export default function Admin({ onBack }) {
     e.preventDefault();
     if (!form.name || form.price === '') { setMsg('Name and price are required.'); return; }
     setMsg('Saving…');
-    const body = { name: form.name, price: Number(form.price), notes: form.notes, tag: form.tag, shade: form.shade, image: form.image, description: form.description, stock: form.stock === '' ? 0 : Number(form.stock), category: form.category, status: form.status, serial: form.serial };
+    const body = { name: form.name, price: Number(form.price), notes: form.notes, tag: form.tag, shade: form.shade, image: form.image, description: form.description, stock: form.stock === '' ? 0 : Number(form.stock), category: form.category, status: form.status, serial: form.serial, collection: form.collection };
     try {
       const isEdit = !!form.id;
       const res = await fetch(isEdit ? `${API_URL}/api/products/${form.id}` : `${API_URL}/api/products`, {
@@ -303,7 +357,7 @@ export default function Admin({ onBack }) {
   };
 
   const editProduct = (p) => {
-    setForm({ id: p.id, name: p.name, price: String(p.price), notes: p.notes || '', tag: p.tag || '', shade: p.shade || '#111111', image: p.image || '', description: p.description || '', stock: String(p.stock ?? 0), category: p.category || '', status: p.status || 'Available', serial: p.serial || '' });
+    setForm({ id: p.id, name: p.name, price: String(p.price), notes: p.notes || '', tag: p.tag || '', shade: p.shade || '#111111', image: p.image || '', description: p.description || '', stock: String(p.stock ?? 0), category: p.category || '', status: p.status || 'Available', serial: p.serial || '', collection: p.collection || '' });
     setMsg('');
     setTab('add');
     window.scrollTo(0, 0);
@@ -332,9 +386,67 @@ export default function Admin({ onBack }) {
     load();
   };
 
+  // Collections — create / rename / edit / delete. A collection is a
+  // named group of products: pick it on a product in Add/Edit Product
+  // and the product shows under it in the shop. Renaming a collection
+  // renames it on its products; deleting one leaves its products live
+  // under "All" (the backend handles both).
+  const uploadCollectionImage = async (file) => {
+    if (!file) return;
+    setColUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await fetch(`${API_URL}/api/upload`, { method: 'POST', headers: headers(), body: fd });
+      if (!res.ok) throw new Error('Upload failed');
+      const data = await res.json();
+      setColForm(f => ({ ...f, image: data.url }));
+      setColMsg('Image uploaded — press Save to apply it to the collection.');
+    } catch { setColMsg('Image upload failed. Try a smaller JPG/PNG, or paste an image link below instead.'); }
+    setColUploading(false);
+  };
+
+  const saveCollection = async (e) => {
+    e.preventDefault();
+    if (!colForm.name.trim()) { setColMsg('Collection name is required.'); return; }
+    setColMsg('Saving…');
+    const body = { name: colForm.name.trim(), description: colForm.description, image: colForm.image };
+    try {
+      const isEdit = !!colForm.id;
+      const res = await fetch(isEdit ? `${API_URL}/api/collections/${colForm.id}` : `${API_URL}/api/collections`, {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers() },
+        body: JSON.stringify(body),
+      });
+      if (res.status === 401) { setColMsg('Not authorised — log out and log in again with the current password.'); return; }
+      if (res.status === 404) { setColMsg('Backend update is not live yet — Render is still deploying the new code. Wait a few minutes and try again.'); return; }
+      if (!res.ok) throw new Error('Save failed');
+      const c = await res.json();
+      setColMsg(isEdit ? `"${c.name}" updated.` : `"${c.name}" collection created.`);
+      setColForm(EMPTY_COLLECTION);
+      loadCollections(); load();
+    } catch { setColMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
+  };
+
+  const editCollection = (c) => {
+    setColForm({ id: c.id, name: c.name, description: c.description || '', image: c.image || '' });
+    setColMsg('');
+    window.scrollTo(0, 0);
+  };
+
+  const deleteCollection = async (c) => {
+    const count = products.filter(p => (p.collection || '') === c.name).length;
+    if (!window.confirm(`Delete the "${c.name}" collection?${count ? ` Its ${count} product(s) stay live in the shop, under "All".` : ''}`)) return;
+    const res = await fetch(`${API_URL}/api/collections/${c.id}`, { method: 'DELETE', headers: headers() });
+    if (!res.ok) { setColMsg('Could not delete the collection — try again.'); return; }
+    setColMsg(`"${c.name}" collection deleted.`);
+    if (colForm.id === c.id) setColForm(EMPTY_COLLECTION);
+    loadCollections(); load();
+  };
+
   const exportCsv = () => {
-    const rows = [['Name', 'Price', 'Category', 'Status', 'Stock', 'Serial', 'Tag', 'Notes'].join(',')].concat(
-      products.map(p => [p.name, p.price, p.category || '', p.status || 'Available', p.stock ?? 0, p.serial || '', p.tag || '', (p.notes || '').replace(/,/g, ' ')].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+    const rows = [['Name', 'Price', 'Category', 'Collection', 'Status', 'Stock', 'Serial', 'Tag', 'Notes'].join(',')].concat(
+      products.map(p => [p.name, p.price, p.category || '', p.collection || '', p.status || 'Available', p.stock ?? 0, p.serial || '', p.tag || '', (p.notes || '').replace(/,/g, ' ')].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
     );
     const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -493,6 +605,101 @@ export default function Admin({ onBack }) {
     const y = Math.min(r.bottom + 8, Math.max(8, window.innerHeight - 300));
     setEditPop({ key, x, y: Math.max(8, y) });
   };
+  // Clicking an AI section in the preview opens its editor panel.
+  const pickSection = (section, e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const w = 320;
+    const x = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8));
+    const y = Math.min(r.bottom + 8, Math.max(8, window.innerHeight - 300));
+    setEditPop({ key: `section:${section.id}`, x, y: Math.max(8, y) });
+  };
+  // "Add with AI" — open the small prompt box anchored at the gap
+  // the user clicked. No sidebar, no new tab: the box sits on the
+  // preview, right where the new section will go.
+  const openAiAdd = (anchor, e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const w = 340;
+    const x = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8));
+    const y = Math.min(r.bottom + 8, Math.max(8, window.innerHeight - 380));
+    setEditPop(null);
+    setAiPop({ anchor, targetKey: '', targetSectionId: '', x, y: Math.max(8, y), prompt: '', busy: false, result: null, error: '' });
+  };
+  // "Edit with AI" — from the small editor panel of an existing
+  // element, switch to the AI prompt box for that same element.
+  const openAiEdit = () => {
+    if (!editPop) return;
+    const key = editPop.key;
+    const sectionId = key.startsWith('section:') ? key.slice(8) : '';
+    setAiPop({ anchor: '', targetKey: sectionId ? '' : key, targetSectionId: sectionId, x: editPop.x, y: editPop.y, prompt: '', busy: false, result: null, error: '' });
+    setEditPop(null);
+  };
+  const runAiGenerate = async () => {
+    if (!aiPop || !aiPop.prompt.trim()) return;
+    setAiPop(a => ({ ...a, busy: true, error: '', result: null }));
+    try {
+      const target = aiPop.targetSectionId
+        ? { kind: 'section', id: aiPop.targetSectionId }
+        : aiPop.targetKey ? { kind: 'theme', key: aiPop.targetKey } : null;
+      const res = await fetch(`${API_URL}/api/ai-generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers() },
+        body: JSON.stringify({ prompt: aiPop.prompt.trim(), anchor: aiPop.anchor || 'hero', target }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.status === 401) { setAiPop(a => ({ ...a, busy: false, error: 'Not authorised — log out and log in again with the current password.' })); return; }
+      if (res.status === 404) { setAiPop(a => ({ ...a, busy: false, error: 'Backend update is not live yet — Render is still deploying the new code. Wait a few minutes and try again.' })); return; }
+      if (!res.ok) { setAiPop(a => ({ ...a, busy: false, error: d.error || 'Could not generate — try again.' })); return; }
+      setAiPop(a => ({ ...a, busy: false, result: d }));
+    } catch {
+      setAiPop(a => ({ ...a, busy: false, error: 'Could not reach the backend — Render may be waking up. Try again in a minute.' }));
+    }
+  };
+  // Apply what the AI made to the draft theme (preview only — nothing
+  // goes live until Save Theme). A product is created straight away,
+  // because products live outside the theme.
+  const applyAiResult = async () => {
+    const r = aiPop && aiPop.result;
+    if (!r) return;
+    if (r.product) {
+      try {
+        const res = await fetch(`${API_URL}/api/products`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...headers() },
+          body: JSON.stringify(r.product),
+        });
+        if (res.ok) {
+          const p = await res.json();
+          setThemeMsg(`"${p.name}" ($${p.price}) added to the shop — it shows in Best Sellers and the collection grid.`);
+          load();
+        } else setThemeMsg('Could not add the product — try again.');
+      } catch { setThemeMsg('Could not reach the backend — try again in a minute.'); }
+    }
+    if (r.section) {
+      const section = { ...r.section, id: r.section.id || newSectionId(), after: aiPop.anchor || r.section.after || 'hero' };
+      if (section.type === 'countdown' && !section.endsAt) {
+        section.endsAt = new Date(Date.now() + (section.endsInDays || 3) * 24 * 60 * 60 * 1000).toISOString();
+      }
+      setThemeForm(f => ({ ...f, customSections: [...(f.customSections || []), section] }));
+      setThemeMsg(`${r.message || 'Section added to the preview.'} Press Save Theme to make it live.`);
+    }
+    if (r.sectionPatch && aiPop.targetSectionId) {
+      setThemeForm(f => ({ ...f, customSections: (f.customSections || []).map(s => s.id === aiPop.targetSectionId ? { ...s, ...r.sectionPatch } : s) }));
+      setThemeMsg(`${r.message || 'Section updated.'} Press Save Theme to make it live.`);
+    }
+    if (r.themePatch && Object.keys(r.themePatch).length) {
+      setThemeForm(f => ({ ...f, ...r.themePatch, colors: { ...f.colors, ...(r.themePatch.colors || {}) } }));
+      setThemeMsg(`${r.message || 'Updated.'} Press Save Theme to make it live.`);
+    }
+    if (r.trustItem) {
+      const i = r.trustItem.index;
+      setThemeForm(f => ({ ...f, trust: f.trust.map((t, j) => j === i ? { ...t, title: r.trustItem.title } : t) }));
+      setThemeMsg(`${r.message || 'Trust item updated.'} Press Save Theme to make it live.`);
+    }
+    if (!r.section && !r.sectionPatch && !(r.themePatch && Object.keys(r.themePatch).length) && !r.product && !r.trustItem) {
+      setThemeMsg(r.message || 'Nothing to apply — try rewording your request.');
+    }
+    setAiPop(null);
+  };
   const EDIT_TITLES = {
     topbar: 'Announcement bar', logoText: 'Logo text', headerBg: 'Header background', menu: 'Menu links',
     heroHeadline: 'Hero headline', heroSubtext: 'Hero subtext', heroButtonText: 'Hero button text',
@@ -500,12 +707,63 @@ export default function Admin({ onBack }) {
     storyHeading: 'Story heading', storyText: 'Story text', subscribeEyebrow: 'Subscribe — small heading',
     subscribeHeading: 'Subscribe heading', footerText: 'Footer text', colors: 'Colours', product: 'Products',
   };
-  const editPopTitle = (key) => key && key.startsWith('trust:') ? `Trust strip — item ${Number(key.split(':')[1]) + 1}` : (EDIT_TITLES[key] || 'Edit');
+  const editPopTitle = (key) => {
+    if (key && key.startsWith('trust:')) return `Trust strip — item ${Number(key.split(':')[1]) + 1}`;
+    if (key && key.startsWith('section:')) {
+      const s = (themeForm.customSections || []).find(x => x.id === key.slice(8));
+      return s ? `AI section — ${s.heading || s.type}` : 'AI section';
+    }
+    return EDIT_TITLES[key] || 'Edit';
+  };
   // Fields for the small editor panel, by clicked element. Typing here
   // updates the draft theme, so the preview changes instantly.
   const themePopFields = () => {
     if (!editPop) return null;
     const key = editPop.key;
+    // An AI section — heading, text, button, colours, size, and remove.
+    if (key.startsWith('section:')) {
+      const id = key.slice(8);
+      const s = (themeForm.customSections || []).find(x => x.id === id);
+      if (!s) return (<p>This section was removed — close this panel and try again.</p>);
+      const setSection = (patch) => setThemeForm(f => ({ ...f, customSections: (f.customSections || []).map(x => x.id === id ? { ...x, ...patch } : x) }));
+      const deleteSection = () => {
+        if (!window.confirm(`Remove this "${s.heading || s.type}" section from the preview?`)) return;
+        setThemeForm(f => ({ ...f, customSections: (f.customSections || []).filter(x => x.id !== id) }));
+        setEditPop(null);
+        setThemeMsg('Section removed from the preview — press Save Theme to apply it.');
+      };
+      return (<>
+        <button type="button" className="fi-ai-edit-btn" onClick={openAiEdit}>✦ Edit with AI</button>
+        <label>Heading<input autoFocus value={s.heading} onChange={e => setSection({ heading: e.target.value })} /></label>
+        <label>Text<textarea rows="3" value={s.text} onChange={e => setSection({ text: e.target.value })} /></label>
+        {(s.type === 'banner' || s.type === 'countdown') && (<>
+          <label>Button text<input value={s.buttonText} onChange={e => setSection({ buttonText: e.target.value })} /></label>
+          <label>Button link<input value={s.buttonLink} onChange={e => setSection({ buttonLink: e.target.value })} placeholder="#shop" /></label>
+        </>)}
+        {s.type === 'products' && (<>
+          <label>Collection<input value={s.collection} onChange={e => setSection({ collection: e.target.value })} placeholder="Leave empty for all products" /></label>
+          <label>How many products<input type="number" min="1" max="8" value={s.count} onChange={e => setSection({ count: Math.min(8, Math.max(1, Number(e.target.value) || 4)) })} /></label>
+        </>)}
+        <div className="fi-theme-row">
+          <label>Background colour</label>
+          <input type="color" value={s.bg || '#3a0f14'} onChange={e => setSection({ bg: e.target.value })} aria-label="Section background colour" />
+          <input type="text" value={s.bg || ''} onChange={e => setSection({ bg: e.target.value })} aria-label="Section background hex value" placeholder="#3a0f14" />
+        </div>
+        <label>Heading size
+          <select value={s.headingSize || 'normal'} onChange={e => setSection({ headingSize: e.target.value })}>
+            <option value="normal">Normal</option>
+            <option value="large">Large</option>
+          </select>
+        </label>
+        {s.items && s.items.length > 0 && (<>
+          <p className="fi-note">Items — tap each line to edit it.</p>
+          {s.items.map((it, i) => (
+            <label key={i}>Item {i + 1}<input value={it.title} onChange={e => setSection({ items: s.items.map((x, j) => j === i ? { ...x, title: e.target.value } : x) })} /></label>
+          ))}
+        </>)}
+        <button type="button" onClick={deleteSection}>Remove this section</button>
+      </>);
+    }
     if (key === 'topbar') return (<label>Announcement bar text<input autoFocus value={themeForm.topbarText} onChange={e => setThemeForm({ ...themeForm, topbarText: e.target.value })} /></label>);
     if (key === 'logoText') return (<label>Logo / brand name<input autoFocus value={themeForm.logoText} onChange={e => setThemeForm({ ...themeForm, logoText: e.target.value })} /></label>);
     if (key === 'headerBg') return (<>
@@ -631,6 +889,7 @@ export default function Admin({ onBack }) {
   const filtered = products.filter(p => {
     if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
     if (catFilter !== 'All' && (p.category || '') !== catFilter) return false;
+    if (colFilter !== 'All' && (p.collection || '') !== colFilter) return false;
     if (statusFilter !== 'All' && (p.status || 'Available') !== statusFilter) return false;
     return true;
   });
@@ -655,8 +914,8 @@ export default function Admin({ onBack }) {
   })();
   const graphMax = Math.max(...graphDays.map(d => d.sales), 1);
   const graphCount = graphDays.reduce((n, d) => n + d.count, 0);
-  const titles = { dashboard: 'Dashboard', orders: 'Orders', products: 'Products', add: form.id ? 'Edit Product' : 'Create Product', settings: 'Settings', theme: 'Theme', menu: 'Menu' };
-  const nav = [['dashboard', 'Dashboard'], ['orders', 'Orders'], ['products', 'All Products'], ['add', 'Add Product'], ['theme', 'Theme'], ['menu', 'Menu'], ['settings', 'Settings']];
+  const titles = { dashboard: 'Dashboard', orders: 'Orders', products: 'Products', add: form.id ? 'Edit Product' : 'Create Product', collections: 'Collections', settings: 'Settings', theme: 'Theme', menu: 'Menu' };
+  const nav = [['dashboard', 'Dashboard'], ['orders', 'Orders'], ['products', 'All Products'], ['add', 'Add Product'], ['collections', 'Collections'], ['theme', 'Theme'], ['menu', 'Menu'], ['settings', 'Settings']];
 
   return (
     <div className="fi-adm">
@@ -743,17 +1002,22 @@ export default function Admin({ onBack }) {
                 <option value="All">All Categories</option>
                 {categories.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
+              <select value={colFilter} onChange={e => setColFilter(e.target.value)}>
+                <option value="All">All Collections</option>
+                {collections.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+                <option value="">No collection</option>
+              </select>
               <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
                 <option value="All">All Products</option>
                 <option value="Available">Available</option>
                 <option value="Disabled">Disabled</option>
               </select>
-              <button onClick={() => { setSearch(''); setCatFilter('All'); setStatusFilter('All'); }}>Clear Filters</button>
+              <button onClick={() => { setSearch(''); setCatFilter('All'); setColFilter('All'); setStatusFilter('All'); }}>Clear Filters</button>
             </div>
             {selected.length > 0 && <p>{selected.length} selected <button onClick={deleteSelected}>Delete selected</button></p>}
             <div className="fi-adm-table-wrap">
               <table className="fi-adm-table">
-                <thead><tr><th><input type="checkbox" checked={filtered.length > 0 && filtered.every(p => selected.includes(p.id))} onChange={e => setSelected(e.target.checked ? filtered.map(p => p.id) : [])} aria-label="Select all" /></th><th>Name</th><th>Serial</th><th>Status</th><th>Stock</th><th>Price</th><th>Actions</th></tr></thead>
+                <thead><tr><th><input type="checkbox" checked={filtered.length > 0 && filtered.every(p => selected.includes(p.id))} onChange={e => setSelected(e.target.checked ? filtered.map(p => p.id) : [])} aria-label="Select all" /></th><th>Name</th><th>Serial</th><th>Collection</th><th>Status</th><th>Stock</th><th>Price</th><th>Actions</th></tr></thead>
                 <tbody>
                   {filtered.map(p => (
                     <tr key={p.id}>
@@ -765,6 +1029,7 @@ export default function Admin({ onBack }) {
                         </span>
                       </td>
                       <td>{p.serial || '\u2014'}</td>
+                      <td>{p.collection || '\u2014'}</td>
                       <td><button className={`fi-adm-status ${p.status === 'Disabled' ? 'off' : 'on'}`} onClick={() => toggleStatus(p)} title="Click to change status"><span className="fi-adm-dot" />{p.status || 'Available'}</button></td>
                       <td className={p.stock <= 5 ? 'fi-adm-stock-low' : ''}>{p.stock ?? 0}</td>
                       <td>${p.price}</td>
@@ -788,6 +1053,12 @@ export default function Admin({ onBack }) {
               <input placeholder="Price, e.g. 55" type="number" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
               <input placeholder="Category, e.g. Signature" list="fi-categories" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} />
               <datalist id="fi-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
+              <label>Collection
+                <select value={form.collection} onChange={e => setForm({ ...form, collection: e.target.value })}>
+                  <option value="">— No collection —</option>
+                  {collections.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+                </select>
+              </label>
               <input placeholder="Stock, e.g. 12" type="number" min="0" value={form.stock} onChange={e => setForm({ ...form, stock: e.target.value })} />
               <input placeholder="Serial number / code (optional)" value={form.serial} onChange={e => setForm({ ...form, serial: e.target.value })} />
               <label>Status
@@ -812,27 +1083,96 @@ export default function Admin({ onBack }) {
           </div>
         )}
 
+        {tab === 'collections' && (
+          <div>
+            <h2>{colForm.id ? `Edit — ${colForm.name}` : 'Collections'}</h2>
+            <p>Group your products into collections — for example Best Sellers, New Arrivals or Luxury. Pick a collection on a product in Add/Edit Product and it shows under that collection in the shop. Renaming a collection renames it on its products; deleting one leaves its products live in the shop, under "All".</p>
+            <form className="fi-admin-form" onSubmit={saveCollection}>
+              <input placeholder="Collection name, e.g. Best Sellers" value={colForm.name} onChange={e => setColForm({ ...colForm, name: e.target.value })} />
+              <textarea placeholder="Description — a short line shown on the collection card in the shop (optional)" rows="3" value={colForm.description} onChange={e => setColForm({ ...colForm, description: e.target.value })} />
+              <label>Collection image — upload from your phone/computer
+                <input type="file" accept="image/*" onChange={e => { uploadCollectionImage(e.target.files[0]); e.target.value = ''; }} />
+              </label>
+              {colUploading && <p>Uploading image…</p>}
+              <input placeholder="Or paste an image link (https://…)" value={colForm.image} onChange={e => setColForm({ ...colForm, image: e.target.value })} />
+              {colForm.image && <img className="fi-admin-preview" src={imgSrc(colForm.image)} alt="Collection preview" />}
+              <button type="submit">{colForm.id ? 'Save changes' : 'Create collection'}</button>
+              {colForm.id && <button type="button" onClick={() => { setColForm(EMPTY_COLLECTION); setColMsg(''); }}>Cancel edit</button>}
+            </form>
+            {colMsg && <p className="fi-admin-msg">{colMsg}</p>}
+            <h2>All collections ({collections.length})</h2>
+            {collections.length === 0 ? <p>No collections yet — create your first one above.</p> : (
+              <ul className="fi-admin-list">{collections.map(c => {
+                const count = products.filter(p => (p.collection || '') === c.name).length;
+                return (
+                  <li key={c.id}>
+                    {c.image && <img className="fi-admin-thumb" src={imgSrc(c.image)} alt="" />}
+                    <strong>{c.name}</strong>{c.description ? ` — ${c.description}` : ''} <span className="fi-note">({count} product{count === 1 ? '' : 's'})</span>{' '}
+                    <button onClick={() => editCollection(c)}>Edit</button>{' '}
+                    <button onClick={() => deleteCollection(c)}>Delete</button>
+                  </li>
+                );
+              })}</ul>
+            )}
+            <p className="fi-note">Collections are saved on the backend in server/data/collections.json — on the Render free disk they can reset if Render restarts or redeploys, the same as products and the theme.</p>
+          </div>
+        )}
+
         {tab === 'theme' && (
-          <div className="fi-clickedit" onClick={() => setEditPop(null)}>
+          <div className="fi-clickedit" onClick={() => { setEditPop(null); setAiPop(null); }}>
             <div className="fi-clickedit-bar">
               <span><strong>Click any text or image to edit it</strong> — it changes right there in the preview.</span>
               <div className="fi-theme-actions">
                 <button type="button" onClick={saveTheme} disabled={themeSaving}>{themeSaving ? 'Saving…' : 'Save Theme'}</button>
                 <button type="button" onClick={() => window.open('https://fragrancesin.vercel.app/', '_blank')}>Preview</button>
                 <button type="button" onClick={resetTheme}>Reset to Defaults</button>
-                <button type="button" onClick={() => { setEditPop(null); setTab('products'); }}>Done</button>
+                <button type="button" onClick={() => { setEditPop(null); setAiPop(null); setTab('products'); }}>Done</button>
               </div>
             </div>
             {themeMsg && <p className="fi-admin-msg">{themeMsg}</p>}
-            <p className="fi-note">No side bar — click the announcement bar, the header (menu, logo or its background), a headline, a trust item, an image, a heading or the coloured background in the preview below, and its settings open right there. Press Save Theme to make it live on the real shop. Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. Images: upload a photo or paste a link. This editor cannot generate AI images — there is no image-generation service connected.</p>
+            <p className="fi-note">No side bar — click the announcement bar, the header (menu, logo or its background), a headline, a trust item, an image, a heading or the coloured background in the preview below, and its settings open right there. Hover any gap between sections and press <strong>✦ Add with AI</strong> to add a section, a banner or a product in plain words — or click any element and press <strong>✦ Edit with AI</strong> in its panel to change it. Press Save Theme to make it live on the real shop. Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. Images: upload a photo or paste a link. The AI cannot generate images.</p>
             <div className="fi-theme-full" onClick={e => e.stopPropagation()}>
-              <ThemePreview theme={themeForm} products={products} editable selected={editPop ? editPop.key : ''} onPick={pickTheme} />
+              <ThemePreview theme={themeForm} products={products} editable selected={editPop ? editPop.key : ''} onPick={pickTheme} onAiAdd={openAiAdd} onPickSection={pickSection} selectedSectionId={editPop && editPop.key.startsWith('section:') ? editPop.key.slice(8) : ''} />
             </div>
             {editPop && (
               <div className="fi-edit-pop" style={{ left: editPop.x, top: editPop.y }} onClick={e => e.stopPropagation()} role="dialog" aria-label={editPopTitle(editPop.key)}>
                 <div className="fi-edit-pop-head"><strong>{editPopTitle(editPop.key)}</strong><button type="button" onClick={() => setEditPop(null)} aria-label="Close editor">✕</button></div>
-                <div className="fi-admin-form fi-edit-pop-body">{themePopFields()}</div>
+                <div className="fi-admin-form fi-edit-pop-body">
+                  {!editPop.key.startsWith('section:') && editPop.key !== 'product' && (
+                    <button type="button" className="fi-ai-edit-btn" onClick={openAiEdit}>✦ Edit with AI</button>
+                  )}
+                  {themePopFields()}
+                </div>
                 <button type="button" className="fi-edit-pop-done" onClick={() => setEditPop(null)}>Done</button>
+              </div>
+            )}
+            {aiPop && (
+              <div className="fi-edit-pop fi-ai-pop" style={{ left: aiPop.x, top: aiPop.y }} onClick={e => e.stopPropagation()} role="dialog" aria-label={aiPop.targetSectionId || aiPop.targetKey ? 'Edit with AI' : 'Add with AI'}>
+                <div className="fi-edit-pop-head"><strong>✦ {aiPop.targetSectionId || aiPop.targetKey ? 'Edit with AI' : 'Add with AI'}</strong><button type="button" onClick={() => setAiPop(null)} aria-label="Close">✕</button></div>
+                <div className="fi-admin-form fi-edit-pop-body">
+                  <p className="fi-note">
+                    {aiPop.targetSectionId || aiPop.targetKey
+                      ? 'Change this in plain words — English or Roman Urdu.'
+                      : `What should go ${aiPop.anchor ? (AI_ANCHORS.find(a => a.key === aiPop.anchor) || {}).label || aiPop.anchor : 'here'}? Type it in plain words.`}
+                  </p>
+                  <textarea autoFocus rows="3" placeholder={'e.g. "add a new arrivals section with 4 products" or "add a discount banner"'} value={aiPop.prompt} onChange={e => setAiPop(a => ({ ...a, prompt: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runAiGenerate(); }} />
+                  <button type="button" onClick={runAiGenerate} disabled={aiPop.busy || !aiPop.prompt.trim()}>{aiPop.busy ? 'Generating…' : '✦ Generate'}</button>
+                  {aiPop.error && <p className="fi-admin-err">{aiPop.error}</p>}
+                  {aiPop.result && (
+                    <div className="fi-ai-result">
+                      <p>{aiPop.result.message}</p>
+                      {aiPop.result.section && <p className="fi-note">New: {aiPop.result.section.type} — “{aiPop.result.section.heading || aiPop.result.section.text || ''}”</p>}
+                      {aiPop.result.product && <p className="fi-note">New product: {aiPop.result.product.name} — ${aiPop.result.product.price}</p>}
+                      <p className="fi-note">{aiPop.result.source === 'ai' ? 'Made with live AI.' : 'Made with built-in suggestions — add OPENAI_API_KEY in Render to use live AI.'}</p>
+                      <div className="fi-ai-result-actions">
+                        <button type="button" onClick={applyAiResult}>{aiPop.targetSectionId || aiPop.targetKey ? 'Apply change' : aiPop.result.product ? 'Add product' : 'Add to preview'}</button>
+                        <button type="button" onClick={() => setAiPop(a => ({ ...a, result: null }))}>Try again</button>
+                      </div>
+                    </div>
+                  )}
+                  <p className="fi-note">Nothing goes live until you press Save Theme. AI cannot generate images — upload a photo or paste a link for images.</p>
+                </div>
+                <button type="button" className="fi-edit-pop-done" onClick={() => setAiPop(null)}>Done</button>
               </div>
             )}
           </div>

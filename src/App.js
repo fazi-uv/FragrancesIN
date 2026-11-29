@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { products as localProducts } from './data/products';
 import Admin from './Admin';
+import { normalizeSections, CustomSectionsAt } from './CustomSections';
 import './App.css';
 
 // Backend (Render) — products and orders come from here.
@@ -31,6 +32,9 @@ const DEFAULT_THEME = {
   topbarText: 'FREE SHIPPING ON ORDERS OVER $50',
   logoText: 'FRAGRANCES IN',
   headerBg: '#ffffff',
+  heroHeadingSize: 'normal',
+  heroHeadingColor: '',
+  customSections: [],
   menu: [
     { label: 'Home', href: '#top' },
     { label: 'Shop', href: '#shop' },
@@ -54,6 +58,9 @@ function mergeTheme(data) {
     topbarText: typeof d.topbarText === 'string' && d.topbarText.trim() ? d.topbarText : DEFAULT_THEME.topbarText,
     logoText: typeof d.logoText === 'string' && d.logoText.trim() ? d.logoText : DEFAULT_THEME.logoText,
     headerBg: typeof d.headerBg === 'string' && d.headerBg.trim() ? d.headerBg : DEFAULT_THEME.headerBg,
+    heroHeadingSize: d.heroHeadingSize === 'large' ? 'large' : 'normal',
+    heroHeadingColor: typeof d.heroHeadingColor === 'string' ? d.heroHeadingColor : '',
+    customSections: normalizeSections(d.customSections),
     menu: menuList.length ? menuList : DEFAULT_THEME.menu,
   };
 }
@@ -63,9 +70,19 @@ function shopImgSrc(image) {
   if (!image) return '';
   return image.startsWith('http') ? image : `${API_URL}${image}`;
 }
+// Starter collections, used until the backend answers — the admin
+// can rename, add or delete collections, and products carry a
+// `collection` field holding the collection name.
+const DEFAULT_COLLECTIONS = [
+  { id: 1, name: 'Best Sellers', description: 'Our most-loved fragrances, chosen by customers.', image: '' },
+  { id: 2, name: 'New Arrivals', description: 'The latest additions to the collection.', image: '' },
+  { id: 3, name: 'Luxury', description: 'Our most premium, indulgent fragrances.', image: '' },
+  { id: 4, name: 'Signature', description: 'The signature Fragrances In scents.', image: '' },
+];
 
 export default function App() {
   const [products, setProducts] = useState(localProducts);
+  const [collections, setCollections] = useState(DEFAULT_COLLECTIONS);
   const [apiLive, setApiLive] = useState(false);
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
@@ -123,6 +140,10 @@ export default function App() {
       .then(r => { if (!r.ok) throw new Error('API error'); return r.json(); })
       .then(data => { if (Array.isArray(data) && data.length) { setProducts(data); setApiLive(true); } })
       .catch(() => { /* fallback to localProducts — site still works */ });
+    fetch(`${API_URL}/api/collections`)
+      .then(r => { if (!r.ok) throw new Error('Collections error'); return r.json(); })
+      .then(data => { if (Array.isArray(data) && data.length) setCollections(data); })
+      .catch(() => { /* keep the starter collections */ });
   }, []);
 
   const doVerify = (e) => {
@@ -170,7 +191,9 @@ export default function App() {
   };
 
   const visible = products.filter(p => p.status !== 'Disabled');
-  const shown = filter === 'All' ? visible : visible.filter(p => p.tag === filter);
+  // The shop filter is by collection now (set in admin): a product
+  // shows under its collection, and under "All" either way.
+  const shown = filter === 'All' ? visible : visible.filter(p => (p.collection || '') === filter);
   const total = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
   const count = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
 
@@ -238,7 +261,7 @@ export default function App() {
         <nav className="fi-mobile-menu">
           {theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href} onClick={() => setMenuOpen(false)}>{m.label}</a>)}
           <p>Categories</p>
-          {['All', 'Best Seller', 'New', 'Luxury'].map(f => (
+          {['All', ...collections.map(c => c.name)].map(f => (
             <button key={f} onClick={() => { setFilter(f); setMenuOpen(false); document.getElementById('shop')?.scrollIntoView(); }}>{f}</button>
           ))}
           <button className="fi-mobile-bag" onClick={() => { setMenuOpen(false); setCartOpen(true); }}>🛍 Bag ({count}) — ${total}</button>
@@ -398,10 +421,11 @@ export default function App() {
       )}
 
       {!detail && !verify && !checkoutPage && !contactPage && (<>
+      <CustomSectionsAt sections={theme.customSections} after="top" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
       <section className="fi-hero fi-hero-new">
         <div className="fi-hero-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>
-          <h1>{theme.heroHeadline}<br /><em>{theme.heroHeadlineEm}</em></h1>
+          <h1 className={theme.heroHeadingSize === 'large' ? 'fi-hero-large' : ''} style={theme.heroHeadingColor ? { color: theme.heroHeadingColor } : undefined}>{theme.heroHeadline}<br /><em>{theme.heroHeadlineEm}</em></h1>
           <p className="fi-sub">{theme.heroSubtext}</p>
           <a className="fi-cta" href="#shop">{theme.heroButtonText}</a>
         </div>
@@ -421,11 +445,15 @@ export default function App() {
         </div>
       </section>
 
+      <CustomSectionsAt sections={theme.customSections} after="hero" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
+
       <section className="fi-trust" aria-label="Why shop with us">
         {theme.trust.map((t, i) => (
           <div key={i}><span className="fi-trust-ic">{TRUST_ICONS[i] || '\u2713'}</span><strong>{t.title}</strong><span>{t.sub}</span></div>
         ))}
       </section>
+
+      <CustomSectionsAt sections={theme.customSections} after="trust" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
 
       <section id="collection" className="fi-best">
         <h2>{theme.bestHeading}</h2>
@@ -448,11 +476,36 @@ export default function App() {
         </div>
       </section>
 
+      <CustomSectionsAt sections={theme.customSections} after="best" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
+
+      <section id="collections" className="fi-collections">
+        <p className="fi-eyebrow">FRAGRANCES IN</p>
+        <h2>Shop by Collection</h2>
+        <p className="fi-sub">Choose a collection to see its fragrances.</p>
+        <div className="fi-collections-grid">
+          {collections.map(c => {
+            const count = visible.filter(p => (p.collection || '') === c.name).length;
+            return (
+              <article key={c.id} className="fi-collection-card" onClick={() => { setFilter(c.name); document.getElementById('shop')?.scrollIntoView(); }}>
+                {c.image ? (
+                  <div className="fi-collection-photo"><img src={c.image.startsWith('http') ? c.image : `https://fragrancesin.onrender.com${c.image}`} alt={c.name} /></div>
+                ) : (
+                  <div className="fi-collection-photo fi-collection-tile"><span>FI</span></div>
+                )}
+                <h3>{c.name}</h3>
+                {c.description && <p>{c.description}</p>}
+                <span className="fi-collection-count">{count} fragrance{count === 1 ? '' : 's'} →</span>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
       <section id="shop" className="fi-shop">
         <div className="fi-shop-head">
           <h2>The Collection</h2>
           <div className="fi-filters">
-            {['All', 'Best Seller', 'New', 'Luxury'].map(f => (
+            {['All', ...collections.map(c => c.name)].map(f => (
               <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>{f}</button>
             ))}
           </div>
@@ -477,6 +530,8 @@ export default function App() {
         {shown.length === 0 && <p className="fi-empty">No products in this filter yet.</p>}
       </section>
 
+      <CustomSectionsAt sections={theme.customSections} after="shop" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
+
       <section id="about" className="fi-story">
         <div className="fi-story-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>
@@ -496,6 +551,8 @@ export default function App() {
         </div>
       </section>
 
+      <CustomSectionsAt sections={theme.customSections} after="story" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
+
       <section className="fi-subscribe">
         <div>
           <p className="fi-eyebrow">{theme.subscribeEyebrow}</p>
@@ -507,8 +564,11 @@ export default function App() {
         </form>
         {subMsg && <p className="fi-note fi-sub-msg">{subMsg}</p>}
       </section>
+
+      <CustomSectionsAt sections={theme.customSections} after="subscribe" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
       </>)}
 
+      <CustomSectionsAt sections={theme.customSections} after="footer" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
       {cartOpen && (
         <aside className="fi-cart">
           <div className="fi-cart-head"><h3>Your bag ({count})</h3><button onClick={() => setCartOpen(false)}>✕</button></div>
