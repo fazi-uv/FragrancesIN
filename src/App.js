@@ -1,11 +1,26 @@
-import React, { useMemo, useState } from 'react';
-import { products } from './data/products';
+import React, { useEffect, useMemo, useState } from 'react';
+import { products as localProducts } from './data/products';
 import './App.css';
 
+// Backend (Render) — products and orders come from here.
+// If the backend is asleep / unreachable, the shop falls back to
+// the local product list so the site never goes blank.
+const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.com';
+
 export default function App() {
+  const [products, setProducts] = useState(localProducts);
+  const [apiLive, setApiLive] = useState(false);
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [filter, setFilter] = useState('All');
+  const [orderMsg, setOrderMsg] = useState('');
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/products`)
+      .then(r => { if (!r.ok) throw new Error('API error'); return r.json(); })
+      .then(data => { if (Array.isArray(data) && data.length) { setProducts(data); setApiLive(true); } })
+      .catch(() => { /* fallback to localProducts — site still works */ });
+  }, []);
 
   const shown = filter === 'All' ? products : products.filter(p => p.tag === filter);
   const total = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
@@ -20,6 +35,23 @@ export default function App() {
   };
   const changeQty = (id, d) => setCart(c => c.map(i => i.id === id ? { ...i, qty: Math.max(0, i.qty + d) } : i).filter(i => i.qty > 0));
   const remove = (id) => setCart(c => c.filter(i => i.id !== id));
+
+  const checkout = async () => {
+    setOrderMsg('Placing your order…');
+    try {
+      const res = await fetch(`${API_URL}/api/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: cart.map(i => ({ name: i.name, price: i.price, qty: i.qty })), total, customer: {} }),
+      });
+      if (!res.ok) throw new Error('Order failed');
+      const order = await res.json();
+      setOrderMsg(`Order #${order.id} placed! ${order.emailSent ? 'Email sent.' : 'Email not configured yet.'}`);
+      setCart([]);
+    } catch {
+      setOrderMsg('Could not reach the backend (Render free service may be waking up). Please try again in a minute.');
+    }
+  };
 
   return (
     <div className="fi">
@@ -82,8 +114,9 @@ export default function App() {
                 </div>
               ))}
               <div className="fi-total"><span>Total</span><strong>${total}</strong></div>
-              <button className="fi-checkout" onClick={() => alert('Checkout (Stripe / PayPal) will be connected in the next step.')}>Checkout →</button>
-              <p className="fi-note">Payments: Stripe / PayPal — direct to your account.</p>
+              <button className="fi-checkout" onClick={checkout}>Checkout →</button>
+              {orderMsg && <p className="fi-note">{orderMsg}</p>}
+              <p className="fi-note">Payments: Stripe / PayPal — direct to your account. {apiLive ? 'Connected to backend.' : 'Showing local products — backend waking up.'}</p>
             </>
           )}
         </aside>
