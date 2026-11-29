@@ -22,10 +22,15 @@ export default function App() {
     return m ? Number(m[1]) : null;
   });
   const [detailQty, setDetailQty] = useState(1);
+  const [verify, setVerify] = useState(window.location.hash === '#verify');
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyResult, setVerifyResult] = useState(null);
 
   useEffect(() => {
     const onHash = () => {
       setAdmin(window.location.hash === '#admin');
+      setVerify(window.location.hash === '#verify');
+      if (window.location.hash !== '#verify') setVerifyResult(null);
       const m = window.location.hash.match(/^#product-(\d+)$/);
       setDetailId(m ? Number(m[1]) : null);
       setDetailQty(1);
@@ -40,6 +45,15 @@ export default function App() {
       .then(data => { if (Array.isArray(data) && data.length) { setProducts(data); setApiLive(true); } })
       .catch(() => { /* fallback to localProducts — site still works */ });
   }, []);
+
+  const doVerify = (e) => {
+    e.preventDefault();
+    const code = verifyCode.trim().toLowerCase();
+    if (!code) { setVerifyResult({ status: 'bad', message: 'Please enter a serial code.' }); return; }
+    const found = products.find(p => (p.serial || '').trim().toLowerCase() === code);
+    if (found && found.status !== 'Disabled') setVerifyResult({ status: 'ok', product: found });
+    else setVerifyResult({ status: 'bad', message: found ? 'This code belongs to a product that is no longer available.' : 'Code not found — this is not an authentic Fragrances In product.' });
+  };
 
   const visible = products.filter(p => p.status !== 'Disabled');
   const shown = filter === 'All' ? visible : visible.filter(p => p.tag === filter);
@@ -80,10 +94,10 @@ export default function App() {
   };
 
   return (
-    <div className="fi">
+    <div className="fi" id="top">
       <header className="fi-header">
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
-        <nav className="fi-nav"><a href="#shop">Shop</a><a href="#collection">Collection</a><a href="#about">About</a></nav>
+        <nav className="fi-nav"><a href="#top">Home</a><a href="#shop">Shop</a><a href="#collection">Collection</a><a href="#about">About</a><a href="#verify">Verify Product</a></nav>
         <div className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
         <button className="fi-cart-btn" onClick={() => setCartOpen(!cartOpen)} aria-label="Your bag">
           <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
@@ -93,6 +107,7 @@ export default function App() {
       </header>
       {menuOpen && (
         <nav className="fi-mobile-menu">
+          <a href="#top" onClick={() => setMenuOpen(false)}>Home</a>
           <a href="#shop" onClick={() => setMenuOpen(false)}>Shop</a>
           <a href="#collection" onClick={() => setMenuOpen(false)}>Collection</a>
           <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
@@ -101,6 +116,7 @@ export default function App() {
             <button key={f} onClick={() => { setFilter(f); setMenuOpen(false); document.getElementById('shop')?.scrollIntoView(); }}>{f}</button>
           ))}
           <button className="fi-mobile-bag" onClick={() => { setMenuOpen(false); setCartOpen(true); }}>🛍 Bag ({count}) — ${total}</button>
+          <a href="#verify" onClick={() => setMenuOpen(false)}>Verify Product</a>
         </nav>
       )}
 
@@ -119,6 +135,7 @@ export default function App() {
               <p className="fi-detail-notes">{detail.notes}</p>
               <p className="fi-detail-price">${detail.price}</p>
               {detail.description && <p className="fi-detail-desc">{detail.description}</p>}
+              {detail.serial && <p className="fi-note">Serial: {detail.serial}</p>}
               <div className="fi-qty fi-detail-qty">
                 <button onClick={() => setDetailQty(q => Math.max(1, q - 1))}>−</button><span>{detailQty}</span><button onClick={() => setDetailQty(q => q + 1)}>+</button>
               </div>
@@ -143,7 +160,33 @@ export default function App() {
         </section>
       )}
 
-      {!detail && (<>
+      {!detail && verify && (
+        <section className="fi-verify">
+          <p className="fi-eyebrow">AUTHENTICITY CHECK</p>
+          <h1>Verify Product</h1>
+          <p>Enter the serial code printed on your fragrance to check it is an authentic Fragrances In product.</p>
+          <form className="fi-verify-form" onSubmit={doVerify}>
+            <input placeholder="Enter serial code, e.g. FI-0001" value={verifyCode} onChange={e => setVerifyCode(e.target.value)} autoFocus />
+            <button type="submit">Verify</button>
+          </form>
+          {verifyResult && verifyResult.status === 'ok' && (
+            <div className="fi-verify-result fi-verify-ok">
+              <strong>✓ Authentic — genuine Fragrances In product</strong>
+              {verifyResult.product.image && <img src={verifyResult.product.image.startsWith('http') ? verifyResult.product.image : `https://fragrancesin.onrender.com${verifyResult.product.image}`} alt={verifyResult.product.name} />}
+              <p><strong>{verifyResult.product.name}</strong> — ${verifyResult.product.price}</p>
+              {verifyResult.product.notes && <p>{verifyResult.product.notes}</p>}
+            </div>
+          )}
+          {verifyResult && verifyResult.status === 'bad' && (
+            <div className="fi-verify-result fi-verify-bad">
+              <strong>✕ Not authentic</strong>
+              <p>{verifyResult.message}</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {!detail && !verify && (<>
       <section className="fi-hero">
         <p className="fi-eyebrow">LUXURY • MINIMAL • EYE-CATCHING</p>
         <h1>Find a scent<br />that speaks<br />for you.</h1>

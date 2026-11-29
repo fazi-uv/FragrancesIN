@@ -164,3 +164,28 @@
   .fi-adm-side-foot { display: flex; border-top: 0; padding: 0 12px 6px; }
   .fi-adm-main { padding: 20px 14px 48px; }
 }
+
+/* Password show/hide toggle (eye button inside the password field) */
+.fi-pw-wrap { position: relative; display: flex; align-items: center; }
+.fi-pw-wrap input { flex: 1; width: 100%; padding-right: 100px; box-sizing: border-box; }
+.fi-admin-form .fi-pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 6px 10px; background: transparent; color: #111; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.fi-adm-lock-card .fi-admin-form .fi-pw-toggle { color: #f5f0e6; border-color: #666; }
+
+/* Product verification page */
+.fi-verify { max-width: 640px; margin: 0 auto; padding: 48px 20px 60px; text-align: center; }
+.fi-verify h1 { font-size: 32px; margin: 8px 0; }
+.fi-verify-form { display: flex; gap: 10px; margin-top: 24px; }
+.fi-verify-form input { flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+.fi-verify-form button { padding: 12px 20px; border: none; border-radius: 8px; background: #111; color: #fff; cursor: pointer; font-size: 15px; }
+.fi-verify-result { margin-top: 24px; padding: 18px; border-radius: 12px; text-align: left; }
+.fi-verify-result img { display: block; max-width: 120px; border-radius: 10px; margin: 12px 0; }
+.fi-verify-ok { background: #e6f4ea; border: 1px solid #a3d9a5; }
+.fi-verify-bad { background: #fdecea; border: 1px solid #f5a3a3; }
+@media (max-width: 640px) { .fi-verify-form { flex-direction: column; } }
+
+/* Dashboard sales graph (last 7 days, real orders only) */
+.fi-graph { display: flex; align-items: stretch; gap: 10px; height: 150px; padding: 12px; background: #fff; border: 1px solid #eee; border-radius: 12px; }
+.fi-graph-day { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; }
+.fi-graph-val { font-size: 11px; color: #666; min-height: 14px; }
+.fi-graph-bar { width: 100%; max-width: 36px; background: #c9a86a; border-radius: 6px 6px 0 0; }
+.fi-graph-label { font-size: 12px; color: #666; margin-top: 6px; }

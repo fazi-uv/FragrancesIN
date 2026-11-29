@@ -12,9 +12,24 @@ function imgSrc(image) {
   return image.startsWith('http') ? image : `${API_URL}${image}`;
 }
 function norm(p) {
-  return { ...p, status: p.status === 'Disabled' ? 'Disabled' : 'Available', stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0), category: p.category || '' };
+  return { ...p, status: p.status === 'Disabled' ? 'Disabled' : 'Available', stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0), category: p.category || '', serial: p.serial || '' };
 }
-const EMPTY_FORM = { id: null, name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '', stock: '', category: '', status: 'Available' };
+// Password field with a show/hide (eye) toggle. Each instance keeps its
+// own toggle state, so login and each Change Password field toggle
+// independently. Default is hidden (type=password).
+function PwField({ value, onChange, placeholder, autoComplete, label, autoFocus }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="fi-pw-wrap">
+      <input type={show ? 'text' : 'password'} placeholder={placeholder} value={value} onChange={onChange} autoComplete={autoComplete} aria-label={label || placeholder} autoFocus={autoFocus} />
+      <button type="button" className="fi-pw-toggle" onClick={() => setShow(v => !v)} aria-label={show ? `Hide ${label || placeholder}` : `Show ${label || placeholder}`} aria-pressed={show} title={show ? 'Hide password' : 'Show password'}>
+        {show ? '\u{1F648} Hide' : '\u{1F441} Show'}
+      </button>
+    </div>
+  );
+}
+
+const EMPTY_FORM = { id: null, name: '', price: '', notes: '', tag: '', shade: '#111111', image: '', description: '', stock: '', category: '', status: 'Available', serial: '' };
 
 // Luxury admin panel, laid out like the reference screenshot:
 // dark sidebar on the left, top bar with search / filters / Create
@@ -89,7 +104,7 @@ export default function Admin({ onBack }) {
     e.preventDefault();
     if (!form.name || form.price === '') { setMsg('Name and price are required.'); return; }
     setMsg('Saving…');
-    const body = { name: form.name, price: Number(form.price), notes: form.notes, tag: form.tag, shade: form.shade, image: form.image, description: form.description, stock: form.stock === '' ? 0 : Number(form.stock), category: form.category, status: form.status };
+    const body = { name: form.name, price: Number(form.price), notes: form.notes, tag: form.tag, shade: form.shade, image: form.image, description: form.description, stock: form.stock === '' ? 0 : Number(form.stock), category: form.category, status: form.status, serial: form.serial };
     try {
       const isEdit = !!form.id;
       const res = await fetch(isEdit ? `${API_URL}/api/products/${form.id}` : `${API_URL}/api/products`, {
@@ -107,7 +122,7 @@ export default function Admin({ onBack }) {
   };
 
   const editProduct = (p) => {
-    setForm({ id: p.id, name: p.name, price: String(p.price), notes: p.notes || '', tag: p.tag || '', shade: p.shade || '#111111', image: p.image || '', description: p.description || '', stock: String(p.stock ?? 0), category: p.category || '', status: p.status || 'Available' });
+    setForm({ id: p.id, name: p.name, price: String(p.price), notes: p.notes || '', tag: p.tag || '', shade: p.shade || '#111111', image: p.image || '', description: p.description || '', stock: String(p.stock ?? 0), category: p.category || '', status: p.status || 'Available', serial: p.serial || '' });
     setMsg('');
     setTab('add');
     window.scrollTo(0, 0);
@@ -137,8 +152,8 @@ export default function Admin({ onBack }) {
   };
 
   const exportCsv = () => {
-    const rows = [['Name', 'Price', 'Category', 'Status', 'Stock', 'Tag', 'Notes'].join(',')].concat(
-      products.map(p => [p.name, p.price, p.category || '', p.status || 'Available', p.stock ?? 0, p.tag || '', (p.notes || '').replace(/,/g, ' ')].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+    const rows = [['Name', 'Price', 'Category', 'Status', 'Stock', 'Serial', 'Tag', 'Notes'].join(',')].concat(
+      products.map(p => [p.name, p.price, p.category || '', p.status || 'Available', p.stock ?? 0, p.serial || '', p.tag || '', (p.notes || '').replace(/,/g, ' ')].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
     );
     const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -193,7 +208,7 @@ export default function Admin({ onBack }) {
           <h1>Fragrances In — Admin</h1>
           <p>This area is password protected. Only you can open it.</p>
           <form onSubmit={login} className="fi-admin-form">
-            <input type="password" placeholder="Admin password" value={pw} onChange={e => setPw(e.target.value)} autoFocus />
+            <PwField placeholder="Admin password" label="Admin password" value={pw} onChange={e => setPw(e.target.value)} autoFocus />
             <button type="submit">Open admin panel</button>
           </form>
           {pwErr && <p className="fi-admin-err">{pwErr}</p>}
@@ -211,6 +226,26 @@ export default function Admin({ onBack }) {
     return true;
   });
   const lowStock = products.filter(p => (p.stock ?? 0) <= 5);
+  // Sales graph data — real orders only, last 7 days (local dates).
+  // No invented data: with 0 orders every bar is 0.
+  const graphDays = (() => {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      days.push({ key, label: d.toLocaleDateString(undefined, { weekday: 'short' }), sales: 0, count: 0 });
+    }
+    for (const o of orders) {
+      const d = new Date(o.createdAt);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      const day = days.find(x => x.key === key);
+      if (day) { day.sales += Number(o.total) || 0; day.count += 1; }
+    }
+    return days;
+  })();
+  const graphMax = Math.max(...graphDays.map(d => d.sales), 1);
+  const graphCount = graphDays.reduce((n, d) => n + d.count, 0);
   const titles = { dashboard: 'Dashboard', orders: 'Orders', products: 'Products', add: form.id ? 'Edit Product' : 'Create Product', settings: 'Settings' };
   const nav = [['dashboard', 'Dashboard'], ['orders', 'Orders'], ['products', 'All Products'], ['add', 'Add Product'], ['settings', 'Settings']];
 
@@ -253,6 +288,18 @@ export default function Admin({ onBack }) {
               <div className="fi-stat"><strong>{orders.length}</strong><span>Orders</span></div>
               <div className="fi-stat"><strong>${revenue}</strong><span>Total sales</span></div>
             </div>
+            <h2>Sales — last 7 days</h2>
+            {orders.length === 0 ? <p>No orders yet — the graph will fill in as orders arrive.</p> : graphCount === 0 ? <p>No orders in the last 7 days.</p> : <p>{graphCount} order(s) in the last 7 days.</p>}
+            <div className="fi-graph" role="img" aria-label="Sales per day for the last 7 days">
+              {graphDays.map(d => (
+                <div key={d.key} className="fi-graph-day">
+                  <span className="fi-graph-val">{d.sales ? `$${d.sales}` : ''}</span>
+                  <div className="fi-graph-bar" style={{ height: `${Math.max(d.sales / graphMax * 100, d.sales ? 4 : 1)}%` }} title={`${d.label}: $${d.sales} from ${d.count} order(s)`} />
+                  <span className="fi-graph-label">{d.label}</span>
+                </div>
+              ))}
+            </div>
+            <p className="fi-note">Bars show sales ($) per day; hover a bar for the order count.</p>
             <h2>Low stock</h2>
             {lowStock.length === 0 ? <p>No low-stock products.</p> : (
               <ul className="fi-admin-list">{lowStock.map(p => <li key={p.id}><strong>{p.name}</strong> — {p.stock} left <button onClick={() => editProduct(p)}>Edit</button></li>)}</ul>
@@ -297,7 +344,7 @@ export default function Admin({ onBack }) {
             {selected.length > 0 && <p>{selected.length} selected <button onClick={deleteSelected}>Delete selected</button></p>}
             <div className="fi-adm-table-wrap">
               <table className="fi-adm-table">
-                <thead><tr><th><input type="checkbox" checked={filtered.length > 0 && filtered.every(p => selected.includes(p.id))} onChange={e => setSelected(e.target.checked ? filtered.map(p => p.id) : [])} aria-label="Select all" /></th><th>Name</th><th>Status</th><th>Stock</th><th>Price</th><th>Actions</th></tr></thead>
+                <thead><tr><th><input type="checkbox" checked={filtered.length > 0 && filtered.every(p => selected.includes(p.id))} onChange={e => setSelected(e.target.checked ? filtered.map(p => p.id) : [])} aria-label="Select all" /></th><th>Name</th><th>Serial</th><th>Status</th><th>Stock</th><th>Price</th><th>Actions</th></tr></thead>
                 <tbody>
                   {filtered.map(p => (
                     <tr key={p.id}>
@@ -308,6 +355,7 @@ export default function Admin({ onBack }) {
                           <span><strong>{p.name}</strong><small>{p.notes}{p.category ? ` • ${p.category}` : ''}</small></span>
                         </span>
                       </td>
+                      <td>{p.serial || '\u2014'}</td>
                       <td><button className={`fi-adm-status ${p.status === 'Disabled' ? 'off' : 'on'}`} onClick={() => toggleStatus(p)} title="Click to change status"><span className="fi-adm-dot" />{p.status || 'Available'}</button></td>
                       <td className={p.stock <= 5 ? 'fi-adm-stock-low' : ''}>{p.stock ?? 0}</td>
                       <td>${p.price}</td>
@@ -332,6 +380,7 @@ export default function Admin({ onBack }) {
               <input placeholder="Category, e.g. Signature" list="fi-categories" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} />
               <datalist id="fi-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
               <input placeholder="Stock, e.g. 12" type="number" min="0" value={form.stock} onChange={e => setForm({ ...form, stock: e.target.value })} />
+              <input placeholder="Serial number / code (optional)" value={form.serial} onChange={e => setForm({ ...form, serial: e.target.value })} />
               <label>Status
                 <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
                   <option value="Available">Available</option>
@@ -359,9 +408,9 @@ export default function Admin({ onBack }) {
             <h2>Change admin password</h2>
             <p>Your current password still works until you change it here. The new password is saved on the backend and works on any device once Render has redeployed.</p>
             <form className="fi-admin-form" onSubmit={changePassword}>
-              <input type="password" placeholder="Current password" value={pwForm.current} onChange={e => setPwForm({ ...pwForm, current: e.target.value })} autoComplete="current-password" />
-              <input type="password" placeholder="New password (at least 6 characters)" value={pwForm.next} onChange={e => setPwForm({ ...pwForm, next: e.target.value })} autoComplete="new-password" />
-              <input type="password" placeholder="Confirm new password" value={pwForm.confirm} onChange={e => setPwForm({ ...pwForm, confirm: e.target.value })} autoComplete="new-password" />
+              <PwField placeholder="Current password" label="Current password" value={pwForm.current} onChange={e => setPwForm({ ...pwForm, current: e.target.value })} autoComplete="current-password" />
+              <PwField placeholder="New password (at least 6 characters)" label="New password" value={pwForm.next} onChange={e => setPwForm({ ...pwForm, next: e.target.value })} autoComplete="new-password" />
+              <PwField placeholder="Confirm new password" label="Confirm new password" value={pwForm.confirm} onChange={e => setPwForm({ ...pwForm, confirm: e.target.value })} autoComplete="new-password" />
               <button type="submit">Change password</button>
             </form>
             {pwMsg && <p className="fi-admin-msg">{pwMsg}</p>}

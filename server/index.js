@@ -78,6 +78,7 @@ function normProduct(p) {
     status: p.status === 'Disabled' ? 'Disabled' : 'Available',
     stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0),
     category: p.category || '',
+    serial: typeof p.serial === 'string' ? p.serial.trim() : '',
   };
 }
 
@@ -113,7 +114,7 @@ app.get('/api/products/:id', (req, res) => {
 // Add a product — paste name, price, notes here and it goes live
 // once the front end reads from this API. Admin-only.
 app.post('/api/products', requireAdmin, (req, res) => {
-  const { name, price, notes, tag, shade, image, description, stock, category, status } = req.body || {};
+  const { name, price, notes, tag, shade, image, description, stock, category, status, serial } = req.body || {};
   if (!name || price === undefined) {
     return res.status(400).json({ error: 'name and price are required' });
   }
@@ -121,7 +122,7 @@ app.post('/api/products', requireAdmin, (req, res) => {
   const product = normProduct({
     id: products.length ? Math.max(...products.map(p => p.id)) + 1 : 1,
     name, price: Number(price), notes: notes || '', tag: tag || '', shade: shade || '#111111', image: image || '', description: description || '',
-    stock, category, status,
+    stock, category, status, serial,
   });
   products.push(product);
   writeJson(DB_FILE, products);
