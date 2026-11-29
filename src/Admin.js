@@ -28,14 +28,32 @@ const DEFAULT_THEME = {
   subscribeHeading: 'Be the first to know about new arrivals and exclusive offers.',
   colors: { primary: '#3a0f14', cream: '#f6efe6', gold: '#c9a86a', button: '#3a0f14' },
   footerText: '\u00a9 2026 Fragrances In. All rights reserved.',
+  topbarText: 'FREE SHIPPING ON ORDERS OVER $50',
+  logoText: 'FRAGRANCES IN',
+  headerBg: '#ffffff',
+  menu: [
+    { label: 'Home', href: '#top' },
+    { label: 'Shop', href: '#shop' },
+    { label: 'Collection', href: '#collection' },
+    { label: 'About', href: '#about' },
+    { label: 'Verify Product', href: '#verify' },
+  ],
 };
 function mergeTheme(data) {
   const d = data && typeof data === 'object' ? data : {};
+  const menuList = Array.isArray(d.menu)
+    ? d.menu.filter(m => m && typeof m.label === 'string' && m.label.trim() && typeof m.href === 'string' && m.href.trim())
+      .map(m => ({ label: m.label.trim(), href: m.href.trim() }))
+    : [];
   return {
     ...DEFAULT_THEME,
     ...d,
     colors: { ...DEFAULT_THEME.colors, ...(d.colors || {}) },
     trust: Array.isArray(d.trust) && d.trust.length === 4 ? d.trust : DEFAULT_THEME.trust,
+    topbarText: typeof d.topbarText === 'string' && d.topbarText.trim() ? d.topbarText : DEFAULT_THEME.topbarText,
+    logoText: typeof d.logoText === 'string' && d.logoText.trim() ? d.logoText : DEFAULT_THEME.logoText,
+    headerBg: typeof d.headerBg === 'string' && d.headerBg.trim() ? d.headerBg : DEFAULT_THEME.headerBg,
+    menu: menuList.length ? menuList : DEFAULT_THEME.menu,
   };
 }
 
@@ -76,18 +94,22 @@ function ThemePreview({ theme, products, editable, selected, onPick }) {
   const best = visible.slice(0, 4);
   const colors = theme.colors || {};
   // Props for a clickable, editable element. Spreads after className;
-  // none of the tagged elements has its own inline style, so the
-  // selected outline here cannot clobber one.
-  const pick = (key) => editable ? {
+  // baseStyle (e.g. the header background colour) is kept, and the
+  // blue outline is added on top when this element is selected.
+  const pick = (key, baseStyle) => editable ? {
     onClick: (e) => { e.stopPropagation(); onPick(key, e); },
     'data-edit': key,
     title: 'Click to edit',
-    style: selected === key ? { outline: '3px solid #2563eb', outlineOffset: '3px', borderRadius: '4px' } : undefined,
+    style: { ...(baseStyle || {}), ...(selected === key ? { outline: '3px solid #2563eb', outlineOffset: '3px', borderRadius: '4px' } : {}) },
   } : {};
   return (
     <div className="fi fi-theme-live" style={{ '--fi-primary': colors.primary, '--fi-cream': colors.cream, '--fi-gold': colors.gold, '--fi-button': colors.button }}>
-      <div className="fi-topbar"><span>FREE SHIPPING ON ORDERS OVER $50</span></div>
-      <div className="fi-theme-live-head"><span>Home&nbsp;&nbsp;Shop&nbsp;&nbsp;Collection&nbsp;&nbsp;About</span><span className="fi-mark">FI</span><span>Verify Product</span></div>
+      <div className="fi-topbar" {...pick('topbar')}><span>{theme.topbarText}</span></div>
+      <div className="fi-theme-live-head" {...pick('headerBg', { background: theme.headerBg })}>
+        <span {...pick('menu')}>{theme.menu.map(m => m.label).join('  ')}</span>
+        <span {...pick('logoText')}><span className="fi-mark">FI</span> {theme.logoText}</span>
+        <span>Bag</span>
+      </div>
       <section className="fi-hero fi-hero-new" {...pick('colors')}>
         <div className="fi-hero-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>
@@ -432,6 +454,33 @@ export default function Admin({ onBack }) {
     setThemeForm(f => ({ ...f, colors: { ...f.colors, [key]: value } }));
   };
 
+  // Menu manager — the menu lives in the theme, so it is saved with
+  // Save Theme / Save Menu to /api/theme, and the shop header, mobile
+  // menu and footer all read it from there.
+  const setMenuItem = (i, key, value) => {
+    setThemeForm(f => ({ ...f, menu: f.menu.map((m, j) => j === i ? { ...m, [key]: value } : m) }));
+  };
+  const moveMenuItem = (i, dir) => {
+    setThemeForm(f => {
+      const menu = [...f.menu];
+      const j = i + dir;
+      if (j < 0 || j >= menu.length) return f;
+      [menu[i], menu[j]] = [menu[j], menu[i]];
+      return { ...f, menu };
+    });
+  };
+  const addMenuItem = () => {
+    setThemeForm(f => ({ ...f, menu: [...f.menu, { label: 'New link', href: '#shop' }] }));
+  };
+  const removeMenuItem = (i) => {
+    if (themeForm.menu.length <= 1) { setThemeMsg('The menu needs at least one item.'); return; }
+    setThemeForm(f => ({ ...f, menu: f.menu.filter((_, j) => j !== i) }));
+  };
+  const resetMenu = () => {
+    setThemeForm(f => ({ ...f, menu: DEFAULT_THEME.menu }));
+    setThemeMsg('Menu reset to the default — press Save Menu to apply it.');
+  };
+
   // Click-to-edit: open the small editor panel next to the element the
   // user clicked in the live preview. No side bar — the preview itself
   // is the editor.
@@ -443,6 +492,7 @@ export default function Admin({ onBack }) {
     setEditPop({ key, x, y: Math.max(8, y) });
   };
   const EDIT_TITLES = {
+    topbar: 'Announcement bar', logoText: 'Logo text', headerBg: 'Header background', menu: 'Menu links',
     heroHeadline: 'Hero headline', heroSubtext: 'Hero subtext', heroButtonText: 'Hero button text',
     heroImage: 'Hero image', storyImage: 'Story image', bestHeading: 'Best Sellers heading',
     storyHeading: 'Story heading', storyText: 'Story text', subscribeEyebrow: 'Subscribe — small heading',
@@ -454,6 +504,23 @@ export default function Admin({ onBack }) {
   const themePopFields = () => {
     if (!editPop) return null;
     const key = editPop.key;
+    if (key === 'topbar') return (<label>Announcement bar text<input autoFocus value={themeForm.topbarText} onChange={e => setThemeForm({ ...themeForm, topbarText: e.target.value })} /></label>);
+    if (key === 'logoText') return (<label>Logo / brand name<input autoFocus value={themeForm.logoText} onChange={e => setThemeForm({ ...themeForm, logoText: e.target.value })} /></label>);
+    if (key === 'headerBg') return (<>
+      <div className="fi-theme-row">
+        <label>Header background colour</label>
+        <input type="color" value={themeForm.headerBg} onChange={e => setThemeForm({ ...themeForm, headerBg: e.target.value })} aria-label="Header background colour" />
+        <input type="text" value={themeForm.headerBg} onChange={e => setThemeForm({ ...themeForm, headerBg: e.target.value })} aria-label="Header background hex value" />
+      </div>
+      <p className="fi-note">The logo stays centred on desktop and the mobile menu is unchanged.</p>
+    </>);
+    if (key === 'menu') return (<>
+      {themeForm.menu.map((m, i) => (
+        <label key={i}>Menu link {i + 1}<input value={m.label} onChange={e => setMenuItem(i, 'label', e.target.value)} /></label>
+      ))}
+      <p className="fi-note">Edit labels here. To add, remove or reorder links, use the Menu tab.</p>
+      <button type="button" onClick={() => { setEditPop(null); setTab('menu'); }}>Open Menu tab</button>
+    </>);
     if (key === 'heroHeadline') return (<>
       <label>Headline (first line)<input autoFocus value={themeForm.heroHeadline} onChange={e => setThemeForm({ ...themeForm, heroHeadline: e.target.value })} /></label>
       <label>Headline (second line, italic)<input value={themeForm.heroHeadlineEm} onChange={e => setThemeForm({ ...themeForm, heroHeadlineEm: e.target.value })} /></label>
@@ -586,8 +653,8 @@ export default function Admin({ onBack }) {
   })();
   const graphMax = Math.max(...graphDays.map(d => d.sales), 1);
   const graphCount = graphDays.reduce((n, d) => n + d.count, 0);
-  const titles = { dashboard: 'Dashboard', orders: 'Orders', products: 'Products', add: form.id ? 'Edit Product' : 'Create Product', settings: 'Settings', theme: 'Theme' };
-  const nav = [['dashboard', 'Dashboard'], ['orders', 'Orders'], ['products', 'All Products'], ['add', 'Add Product'], ['theme', 'Theme'], ['settings', 'Settings']];
+  const titles = { dashboard: 'Dashboard', orders: 'Orders', products: 'Products', add: form.id ? 'Edit Product' : 'Create Product', settings: 'Settings', theme: 'Theme', menu: 'Menu' };
+  const nav = [['dashboard', 'Dashboard'], ['orders', 'Orders'], ['products', 'All Products'], ['add', 'Add Product'], ['theme', 'Theme'], ['menu', 'Menu'], ['settings', 'Settings']];
 
   return (
     <div className="fi-adm">
@@ -755,7 +822,7 @@ export default function Admin({ onBack }) {
               </div>
             </div>
             {themeMsg && <p className="fi-admin-msg">{themeMsg}</p>}
-            <p className="fi-note">No side bar — click the headline, a trust item, an image, a heading or the coloured background in the preview below, and its settings open right there. Press Save Theme to make it live on the real shop. Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. Images: upload a photo or paste a link. This editor cannot generate AI images — there is no image-generation service connected.</p>
+            <p className="fi-note">No side bar — click the announcement bar, the header (menu, logo or its background), a headline, a trust item, an image, a heading or the coloured background in the preview below, and its settings open right there. Press Save Theme to make it live on the real shop. Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. Images: upload a photo or paste a link. This editor cannot generate AI images — there is no image-generation service connected.</p>
             <div className="fi-theme-full" onClick={e => e.stopPropagation()}>
               <ThemePreview theme={themeForm} products={products} editable selected={editPop ? editPop.key : ''} onPick={pickTheme} />
             </div>
@@ -766,6 +833,32 @@ export default function Admin({ onBack }) {
                 <button type="button" className="fi-edit-pop-done" onClick={() => setEditPop(null)}>Done</button>
               </div>
             )}
+          </div>
+        )}
+
+        {tab === 'menu' && (
+          <div>
+            <h2>Shop menu</h2>
+            <p>These links show in the shop header, the mobile menu and the footer. Change a label or link, move an item up or down, remove one, or add a new one — then press Save Menu.</p>
+            <datalist id="fi-menu-links">
+              <option value="#top" /><option value="#shop" /><option value="#collection" /><option value="#about" /><option value="#verify" />
+            </datalist>
+            {themeForm.menu.map((m, i) => (
+              <div key={i} className="fi-menu-row">
+                <input aria-label={`Menu item ${i + 1} label`} value={m.label} onChange={e => setMenuItem(i, 'label', e.target.value)} placeholder="Label, e.g. Shop" />
+                <input aria-label={`Menu item ${i + 1} link`} value={m.href} onChange={e => setMenuItem(i, 'href', e.target.value)} placeholder="Link, e.g. #shop" list="fi-menu-links" />
+                <button type="button" onClick={() => moveMenuItem(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
+                <button type="button" onClick={() => moveMenuItem(i, 1)} disabled={i === themeForm.menu.length - 1} aria-label="Move down">↓</button>
+                <button type="button" onClick={() => removeMenuItem(i)}>Remove</button>
+              </div>
+            ))}
+            <p>
+              <button type="button" onClick={addMenuItem}>+ Add menu item</button>{' '}
+              <button type="button" onClick={saveTheme} disabled={themeSaving}>{themeSaving ? 'Saving…' : 'Save Menu'}</button>{' '}
+              <button type="button" onClick={resetMenu}>Reset to default menu</button>
+            </p>
+            {themeMsg && <p className="fi-admin-msg">{themeMsg}</p>}
+            <p className="fi-note">Links must point to a part of the shop that already exists: #top (home), #shop (the collection), #collection (best sellers), #about, #verify (product verification). The menu is saved with the theme in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. You can also edit a menu label by clicking the menu in the Theme tab preview.</p>
           </div>
         )}
 

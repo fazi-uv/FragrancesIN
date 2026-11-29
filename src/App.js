@@ -28,14 +28,32 @@ const DEFAULT_THEME = {
   subscribeHeading: 'Be the first to know about new arrivals and exclusive offers.',
   colors: { primary: '#3a0f14', cream: '#f6efe6', gold: '#c9a86a', button: '#3a0f14' },
   footerText: '\u00a9 2026 Fragrances In. All rights reserved.',
+  topbarText: 'FREE SHIPPING ON ORDERS OVER $50',
+  logoText: 'FRAGRANCES IN',
+  headerBg: '#ffffff',
+  menu: [
+    { label: 'Home', href: '#top' },
+    { label: 'Shop', href: '#shop' },
+    { label: 'Collection', href: '#collection' },
+    { label: 'About', href: '#about' },
+    { label: 'Verify Product', href: '#verify' },
+  ],
 };
 function mergeTheme(data) {
   const d = data && typeof data === 'object' ? data : {};
+  const menuList = Array.isArray(d.menu)
+    ? d.menu.filter(m => m && typeof m.label === 'string' && m.label.trim() && typeof m.href === 'string' && m.href.trim())
+      .map(m => ({ label: m.label.trim(), href: m.href.trim() }))
+    : [];
   return {
     ...DEFAULT_THEME,
     ...d,
     colors: { ...DEFAULT_THEME.colors, ...(d.colors || {}) },
     trust: Array.isArray(d.trust) && d.trust.length === 4 ? d.trust : DEFAULT_THEME.trust,
+    topbarText: typeof d.topbarText === 'string' && d.topbarText.trim() ? d.topbarText : DEFAULT_THEME.topbarText,
+    logoText: typeof d.logoText === 'string' && d.logoText.trim() ? d.logoText : DEFAULT_THEME.logoText,
+    headerBg: typeof d.headerBg === 'string' && d.headerBg.trim() ? d.headerBg : DEFAULT_THEME.headerBg,
+    menu: menuList.length ? menuList : DEFAULT_THEME.menu,
   };
 }
 
@@ -51,7 +69,6 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [filter, setFilter] = useState('All');
-  const [orderMsg, setOrderMsg] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [admin, setAdmin] = useState((window.location.hash === '#admin' || window.location.hash.startsWith('#admin?')));
   const [detailId, setDetailId] = useState(() => {
@@ -60,6 +77,11 @@ export default function App() {
   });
   const [detailQty, setDetailQty] = useState(1);
   const [verify, setVerify] = useState(window.location.hash === '#verify');
+  const [checkoutPage, setCheckoutPage] = useState(window.location.hash === '#checkout');
+  const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '', city: '', notes: '' });
+  const [coErr, setCoErr] = useState('');
+  const [coPlacing, setCoPlacing] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [verifyResult, setVerifyResult] = useState(null);
   const [theme, setTheme] = useState(DEFAULT_THEME);
@@ -70,6 +92,8 @@ export default function App() {
     const onHash = () => {
       setAdmin((window.location.hash === '#admin' || window.location.hash.startsWith('#admin?')));
       setVerify(window.location.hash === '#verify');
+      setCheckoutPage(window.location.hash === '#checkout');
+      if (window.location.hash === '#checkout') setPlacedOrder(null);
       if (window.location.hash !== '#verify') setVerifyResult(null);
       const m = window.location.hash.match(/^#product-(\d+)$/);
       setDetailId(m ? Number(m[1]) : null);
@@ -131,30 +155,44 @@ export default function App() {
   const changeQty = (id, d) => setCart(c => c.map(i => i.id === id ? { ...i, qty: Math.max(0, i.qty + d) } : i).filter(i => i.qty > 0));
   const remove = (id) => setCart(c => c.filter(i => i.id !== id));
 
-  const checkout = async () => {
-    setOrderMsg('Placing your order…');
+  const goCheckout = () => { setCartOpen(false); window.location.hash = 'checkout'; window.scrollTo(0, 0); };
+
+  // Dedicated checkout page: validates the customer form, posts the
+  // order to the existing /api/orders (one order email per order),
+  // then shows the confirmation with the order number.
+  const placeOrder = async (e) => {
+    e.preventDefault();
+    setCoErr('');
+    if (!customer.name.trim() || !customer.phone.trim() || !customer.address.trim()) {
+      setCoErr('Please fill in your name, phone and delivery address.');
+      return;
+    }
+    if (customer.email && !customer.email.includes('@')) { setCoErr('Please enter a valid email address.'); return; }
+    setCoPlacing(true);
     try {
       const res = await fetch(`${API_URL}/api/orders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: cart.map(i => ({ name: i.name, price: i.price, qty: i.qty })), total, customer: {} }),
+        body: JSON.stringify({ items: cart.map(i => ({ name: i.name, price: i.price, qty: i.qty })), total, customer }),
       });
       if (!res.ok) throw new Error('Order failed');
       const order = await res.json();
-      setOrderMsg(`Order #${order.id} placed! ${order.emailSent ? 'Email sent.' : 'Email not configured yet.'}`);
+      setPlacedOrder(order);
       setCart([]);
+      window.scrollTo(0, 0);
     } catch {
-      setOrderMsg('Could not reach the backend (Render free service may be waking up). Please try again in a minute.');
+      setCoErr('Could not reach the backend (Render free service may be waking up). Please try again in a minute.');
     }
+    setCoPlacing(false);
   };
 
   return (
     <div className="fi" id="top" style={{ '--fi-primary': theme.colors.primary, '--fi-cream': theme.colors.cream, '--fi-gold': theme.colors.gold, '--fi-button': theme.colors.button }}>
-      <div className="fi-topbar"><span>FREE SHIPPING ON ORDERS OVER $50</span><span className="fi-topbar-right"><a href="#shop">Search</a><a href="#admin">Account</a><button type="button" onClick={() => setCartOpen(true)}>Cart ({count})</button></span></div>
-      <header className="fi-header">
+      <div className="fi-topbar"><span>{theme.topbarText}</span><span className="fi-topbar-right"><a href="#shop">Search</a><a href="#admin">Account</a><button type="button" onClick={() => setCartOpen(true)}>Cart ({count})</button></span></div>
+      <header className="fi-header" style={{ background: theme.headerBg }}>
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
-        <nav className="fi-nav"><a href="#top">Home</a><a href="#shop">Shop</a><a href="#collection">Collection</a><a href="#about">About</a><a href="#verify">Verify Product</a></nav>
-        <div className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
+        <nav className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
+        <div className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}</span></div>
         <button className="fi-cart-btn" onClick={() => setCartOpen(!cartOpen)} aria-label="Your bag">
           <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
           <span className="fi-cart-text">Bag ({count}) — ${total}</span>
@@ -163,16 +201,12 @@ export default function App() {
       </header>
       {menuOpen && (
         <nav className="fi-mobile-menu">
-          <a href="#top" onClick={() => setMenuOpen(false)}>Home</a>
-          <a href="#shop" onClick={() => setMenuOpen(false)}>Shop</a>
-          <a href="#collection" onClick={() => setMenuOpen(false)}>Collection</a>
-          <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
+          {theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href} onClick={() => setMenuOpen(false)}>{m.label}</a>)}
           <p>Categories</p>
           {['All', 'Best Seller', 'New', 'Luxury'].map(f => (
             <button key={f} onClick={() => { setFilter(f); setMenuOpen(false); document.getElementById('shop')?.scrollIntoView(); }}>{f}</button>
           ))}
           <button className="fi-mobile-bag" onClick={() => { setMenuOpen(false); setCartOpen(true); }}>🛍 Bag ({count}) — ${total}</button>
-          <a href="#verify" onClick={() => setMenuOpen(false)}>Verify Product</a>
         </nav>
       )}
 
@@ -242,7 +276,64 @@ export default function App() {
         </section>
       )}
 
-      {!detail && !verify && (<>
+      {!detail && checkoutPage && (
+        <section className="fi-checkout-page">
+          <p className="fi-eyebrow">FRAGRANCES IN</p>
+          <h1>Checkout</h1>
+          {placedOrder ? (
+            <div className="fi-co-card fi-co-confirm">
+              <p className="fi-co-tick">✓</p>
+              <h2>Thank you — your order is placed!</h2>
+              <p>Your order number is <strong>#{placedOrder.id}</strong>.</p>
+              <p>Total: <strong>${placedOrder.total}</strong> — pay on delivery when your order arrives.</p>
+              <p>{placedOrder.emailSent ? 'A confirmation email has been sent to the shop.' : 'The shop will confirm your order shortly.'}</p>
+              <a className="fi-cta" href="#shop">Continue shopping →</a>
+            </div>
+          ) : cart.length === 0 ? (
+            <div className="fi-co-card fi-co-confirm">
+              <h2>Your bag is empty</h2>
+              <p>Add a fragrance first, then come back to checkout.</p>
+              <a className="fi-cta" href="#shop">Browse the collection →</a>
+            </div>
+          ) : (
+            <div className="fi-co-grid">
+              <div className="fi-co-card">
+                <h2>Your order</h2>
+                {cart.map(i => (
+                  <div key={i.id} className="fi-co-line">
+                    <div><strong>{i.name}</strong><span className="fi-co-sub"> ${i.price} each</span></div>
+                    <div className="fi-qty">
+                      <button type="button" onClick={() => changeQty(i.id, -1)}>−</button><span>{i.qty}</span><button type="button" onClick={() => changeQty(i.id, 1)}>+</button>
+                    </div>
+                    <strong>${i.price * i.qty}</strong>
+                  </div>
+                ))}
+                <div className="fi-co-line"><span>Delivery</span><span>Free on orders over $50</span></div>
+                <div className="fi-co-total"><span>Total</span><strong>${total}</strong></div>
+                <p className="fi-note">Free delivery on orders over $50. For smaller orders the shop confirms any delivery charge when your order is placed.</p>
+                <button type="button" className="fi-admin-back" onClick={() => { window.location.hash = ''; window.scrollTo(0, 0); }}>← Continue shopping</button>
+              </div>
+              <form className="fi-co-card fi-co-form" onSubmit={placeOrder}>
+                <h2>Your details</h2>
+                <input placeholder="Full name *" value={customer.name} onChange={e => setCustomer({ ...customer, name: e.target.value })} aria-label="Full name" />
+                <input type="email" placeholder="Email address" value={customer.email} onChange={e => setCustomer({ ...customer, email: e.target.value })} aria-label="Email address" />
+                <input type="tel" placeholder="Phone *" value={customer.phone} onChange={e => setCustomer({ ...customer, phone: e.target.value })} aria-label="Phone" />
+                <input placeholder="Delivery address *" value={customer.address} onChange={e => setCustomer({ ...customer, address: e.target.value })} aria-label="Delivery address" />
+                <input placeholder="City" value={customer.city} onChange={e => setCustomer({ ...customer, city: e.target.value })} aria-label="City" />
+                <textarea placeholder="Order notes (optional)" rows="3" value={customer.notes} onChange={e => setCustomer({ ...customer, notes: e.target.value })} aria-label="Order notes" />
+                <div className="fi-co-pay">
+                  <strong>Payment — Cash on Delivery</strong>
+                  <p>No payment is taken online yet. Pay when your order arrives. Online payment (Stripe / PayPal) is coming soon.</p>
+                </div>
+                {coErr && <p className="fi-admin-err">{coErr}</p>}
+                <button type="submit" className="fi-checkout" disabled={coPlacing}>{coPlacing ? 'Placing your order…' : `Place order — $${total}`}</button>
+              </form>
+            </div>
+          )}
+        </section>
+      )}
+
+      {!detail && !verify && !checkoutPage && (<>
       <section className="fi-hero fi-hero-new">
         <div className="fi-hero-copy">
           <p className="fi-eyebrow">FRAGRANCES IN</p>
@@ -370,17 +461,16 @@ export default function App() {
                 </div>
               ))}
               <div className="fi-total"><span>Total</span><strong>${total}</strong></div>
-              <button className="fi-checkout" onClick={checkout}>Checkout →</button>
-              {orderMsg && <p className="fi-note">{orderMsg}</p>}
-              <p className="fi-note">Payments: Stripe / PayPal — direct to your account. {apiLive ? 'Connected to backend.' : 'Showing local products — backend waking up.'}</p>
+              <button className="fi-checkout" onClick={goCheckout}>Checkout →</button>
+              <p className="fi-note">Payments: Cash on Delivery — pay when your order arrives. {apiLive ? 'Connected to backend.' : 'Showing local products — backend waking up.'}</p>
             </>
           )}
         </aside>
       )}
       <footer className="fi-footer fi-footer-new">
         <div className="fi-footer-top">
-          <div className="fi-footer-brand"><span className="fi-mark">FI</span><span className="fi-name">FRAGRANCES IN</span></div>
-          <nav className="fi-footer-nav"><a href="#top">Home</a><a href="#shop">Shop</a><a href="#collection">Collection</a><a href="#about">About</a><a href="#verify">Verify Product</a></nav>
+          <div className="fi-footer-brand"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}</span></div>
+          <nav className="fi-footer-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
           <div className="fi-footer-social"><span aria-label="Instagram">IG</span><span aria-label="Pinterest">P</span><span aria-label="X">X</span></div>
         </div>
         <div className="fi-footer-bottom"><span>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
