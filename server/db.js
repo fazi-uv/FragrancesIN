@@ -129,7 +129,7 @@ const productSchema = new mongoose.Schema({
   status: { type: String, enum: ['Available', 'Disabled'], default: 'Available' },
   serial: { type: String, default: '' },
   collection: { type: String, default: '' },
-}, { strict: false, versionKey: false });
+}, { strict: false, versionKey: false, suppressReservedKeysWarning: true });
 
 const orderSchema = new mongoose.Schema({
   id: { type: Number, required: true, unique: true },
