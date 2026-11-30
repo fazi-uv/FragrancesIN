@@ -135,6 +135,14 @@ export default function App() {
   const [contactSending, setContactSending] = useState(false);
   const [contactDone, setContactDone] = useState(false);
   const [contactErr, setContactErr] = useState('');
+  // Contact Us AI agent — chat state. The floating button and panel
+  // render only on the Contact Us page (#contact).
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiMessages, setAiMessages] = useState([]);
+  const [aiInput, setAiInput] = useState('');
+  const [aiSending, setAiSending] = useState(false);
+  const [aiEnded, setAiEnded] = useState(false);
+  const [aiEndMsg, setAiEndMsg] = useState('');
   const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '', city: '', postalCode: '', notes: '' });
   const [coErr, setCoErr] = useState('');
   const [coPlacing, setCoPlacing] = useState(false);
@@ -292,6 +300,62 @@ export default function App() {
     } finally {
       setContactSending(false);
     }
+  };
+
+  // Contact Us AI agent — one question at a time to /api/ai-chat,
+  // answered from the real product list and store facts (no key
+  // needed). "End chat" sends ONE summary email with the full
+  // transcript to the shop via /api/ai-chat-summary; a failed email
+  // never breaks the chat for the customer.
+  const AI_GREETING = 'Hello! I am the Fragrances In assistant. Ask me about our fragrances, prices, delivery, Cash on Delivery or authenticity.';
+  const openAiChat = () => {
+    setAiOpen(o => {
+      if (!o && aiMessages.length === 0) setAiMessages([{ role: 'ai', text: AI_GREETING }]);
+      return !o;
+    });
+  };
+  const sendAiMessage = async (e) => {
+    e.preventDefault();
+    const text = aiInput.trim();
+    if (!text || aiSending || aiEnded) return;
+    setAiInput('');
+    const next = [...aiMessages, { role: 'user', text }];
+    setAiMessages(next);
+    setAiSending(true);
+    try {
+      const r = await fetch(`${API_URL}/api/ai-chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'Could not reply.');
+      setAiMessages([...next, { role: 'ai', text: data.reply || 'Sorry — please send your question through the Contact Us form below.' }]);
+    } catch (err) {
+      setAiMessages([...next, { role: 'ai', text: 'Sorry — I could not reply just now. Please send your question through the Contact Us form below.' }]);
+    } finally {
+      setAiSending(false);
+    }
+  };
+  const endAiChat = async () => {
+    if (aiEnded) return;
+    const hasQuestion = aiMessages.some(m => m.role === 'user');
+    setAiEnded(true);
+    setAiEndMsg('Thanks — the shop has your questions and will reply by email.');
+    if (!hasQuestion) return;
+    try {
+      await fetch(`${API_URL}/api/ai-chat-summary`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcript: aiMessages }),
+      });
+    } catch {}
+  };
+  const restartAiChat = () => {
+    setAiMessages([{ role: 'ai', text: AI_GREETING }]);
+    setAiEnded(false);
+    setAiEndMsg('');
+    setAiInput('');
   };
 
   const visible = products.filter(p => p.status !== 'Disabled');
@@ -471,7 +535,6 @@ export default function App() {
           <p className="fi-eyebrow">GET IN TOUCH</p>
           <h1>Contact Us</h1>
           <p>Have a question about a fragrance or your order? Send us a message — we will get back to you as soon as we can.</p>
-          <p className="fi-contact-email">Email us directly: <a href="mailto:rajputfaraz086@gmail.com">rajputfaraz086@gmail.com</a></p>
           {contactDone ? (
             <div className="fi-verify-result fi-verify-ok">
               <strong>✓ Thank you — your message has been sent.</strong>
@@ -486,6 +549,33 @@ export default function App() {
               {contactErr && <p className="fi-admin-err">{contactErr}</p>}
               <button type="submit" disabled={contactSending}>{contactSending ? 'Sending…' : 'Send message'}</button>
             </form>
+          )}
+          {/* Contact Us AI agent — floating button + chat panel.
+              Contact Us page only; nowhere else on the site. */}
+          <button type="button" className="fi-ai-fab" onClick={openAiChat} aria-label={aiOpen ? 'Close chat' : 'Chat with us'} aria-expanded={aiOpen}>{aiOpen ? '✕' : '✦ Chat'}</button>
+          {aiOpen && (
+            <div className="fi-ai-panel" role="dialog" aria-label="Chat with Fragrances In">
+              <div className="fi-ai-head">
+                <strong>Fragrances In assistant</strong>
+                <button type="button" onClick={() => setAiOpen(false)} aria-label="Close chat">✕</button>
+              </div>
+              <div className="fi-ai-body">
+                {aiMessages.map((m, i) => (
+                  <p key={i} className={m.role === 'user' ? 'fi-ai-msg fi-ai-user' : 'fi-ai-msg fi-ai-bot'}>{m.text}</p>
+                ))}
+                {aiSending && <p className="fi-ai-msg fi-ai-bot">Typing…</p>}
+                {aiEnded && aiEndMsg && <p className="fi-ai-ended">{aiEndMsg}</p>}
+              </div>
+              {aiEnded ? (
+                <div className="fi-ai-foot"><button type="button" onClick={restartAiChat}>Start a new chat</button></div>
+              ) : (
+                <form className="fi-ai-form" onSubmit={sendAiMessage}>
+                  <input placeholder="Ask about a fragrance, price, delivery…" value={aiInput} onChange={e => setAiInput(e.target.value)} aria-label="Your question" disabled={aiSending} />
+                  <button type="submit" disabled={aiSending || !aiInput.trim()}>Send</button>
+                  <button type="button" className="fi-ai-end" onClick={endAiChat} disabled={aiSending}>End chat</button>
+                </form>
+              )}
+            </div>
           )}
         </section>
       )}

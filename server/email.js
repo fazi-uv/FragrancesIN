@@ -137,4 +137,34 @@ async function sendContactEmail({ name, email, message }) {
   }
 }
 
-module.exports = { sendOrderEmail, sendResetEmail, sendContactEmail, isConfigured };
+async function sendAiChatSummary({ transcript, questions }) {
+  if (!isConfigured() || !process.env.ORDER_EMAIL_TO) {
+    return { sent: false, reason: 'email not configured (set RESEND_API_KEY, RESEND_FROM_EMAIL and ORDER_EMAIL_TO in Render)' };
+  }
+  try {
+    const lines = (transcript || []).map(m => `${m.role === 'user' ? 'Customer' : 'Assistant'}: ${m.text || ''}`);
+    const qs = (questions || []).filter(Boolean);
+    await deliver({
+      to: process.env.ORDER_EMAIL_TO,
+      subject: 'AI chat — customer questions (Fragrances In)',
+      text: [
+        `A customer finished a chat with the shop assistant on the Contact Us page.`,
+        ``,
+        `Questions asked:`,
+        ...(qs.length ? qs.map(q => `- ${q}`) : ['- (none)']),
+        ``,
+        `Full conversation:`,
+        ...lines,
+        ``,
+        `Sent at: ${new Date().toISOString()}`,
+      ].join('\n'),
+    }, 'AI chat summary email');
+    console.log(`AI chat summary sent to ${process.env.ORDER_EMAIL_TO}`);
+    return { sent: true };
+  } catch (err) {
+    console.error('AI chat summary email failed:', err.message);
+    return { sent: false, reason: err.message };
+  }
+}
+
+module.exports = { sendOrderEmail, sendResetEmail, sendContactEmail, sendAiChatSummary, isConfigured };

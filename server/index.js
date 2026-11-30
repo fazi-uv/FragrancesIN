@@ -11,9 +11,10 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const crypto = require('crypto');
-const { sendResetEmail, sendContactEmail, isConfigured } = require('./email');
+const { sendResetEmail, sendContactEmail, sendAiChatSummary, isConfigured } = require('./email');
 const { sendAdminOrderNotification } = require('./resend');
 const { generateSection } = require('./ai-generate');
+const { answerChat } = require('./contact-ai');
 const store = require('./db');
 
 const app = express();
@@ -304,6 +305,50 @@ app.post('/api/contact', (req, res) => {
   sendContactEmail({ name: String(name).trim(), email: String(email).trim(), message: String(message).trim() }).then(r => {
     if (!r.sent) console.error('Contact email failed in background:', r.reason);
   }).catch(err => console.error('Contact email failed in background:', err.message));
+});
+
+// Contact Us AI agent — one question at a time, answered from the
+// REAL product list and store facts (no key needed; see
+// server/contact-ai.js). Public — this is the shop's own chat, not
+// an admin feature. Never returns an API key.
+app.post('/api/ai-chat', async (req, res) => {
+  const { message } = req.body || {};
+  if (!message || typeof message !== 'string' || !message.trim()) {
+    return res.status(400).json({ error: 'Please type a question.' });
+  }
+  if (message.length > 500) return res.status(400).json({ error: 'Please keep your question shorter.' });
+  try {
+    const reply = await answerChat({ message: message.trim(), products: await store.getProducts() });
+    res.json({ ok: true, reply });
+  } catch (err) {
+    console.error('AI chat failed:', err.message);
+    res.status(500).json({ error: 'Sorry — please send your question through the Contact Us form below.' });
+  }
+});
+
+// Contact Us AI agent — end of conversation. The customer ends the
+// chat; if they asked at least one question, ONE summary email with
+// the full transcript goes to the shop (ORDER_EMAIL_TO) via Resend.
+// Same rule as the contact form: reply immediately, send in the
+// background, so a slow or failed email never breaks the chat.
+app.post('/api/ai-chat-summary', (req, res) => {
+  const { transcript } = req.body || {};
+  if (!Array.isArray(transcript) || !transcript.length) {
+    return res.status(400).json({ error: 'No conversation to send.' });
+  }
+  const clean = transcript.slice(0, 50).map(m => ({
+    role: m && m.role === 'user' ? 'user' : 'ai',
+    text: String((m && m.text) || '').slice(0, 1000),
+  })).filter(m => m.text.trim());
+  const questions = clean.filter(m => m.role === 'user').map(m => m.text);
+  if (!questions.length) return res.json({ ok: true, emailSent: false, emailPending: false, reason: 'No questions were asked.' });
+  if (!isConfigured()) {
+    return res.json({ ok: true, emailSent: false, emailPending: false, reason: 'email not configured (set RESEND_API_KEY, RESEND_FROM_EMAIL and ORDER_EMAIL_TO in Render)' });
+  }
+  res.json({ ok: true, emailSent: false, emailPending: true, reason: null });
+  sendAiChatSummary({ transcript: clean, questions }).then(r => {
+    if (!r.sent) console.error('AI chat summary failed in background:', r.reason);
+  }).catch(err => console.error('AI chat summary failed in background:', err.message));
 });
 
 // Delete one order — admin-only. Lets the shop owner remove test
