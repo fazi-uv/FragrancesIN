@@ -1,3 +1,4 @@
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Georgia, 'Times New Roman', serif; background: #faf7f2; color: #111; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif; background: #0c0906; color: #f4ecdd; }
 button { font-family: inherit; cursor: pointer; }

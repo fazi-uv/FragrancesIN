@@ -74,6 +74,25 @@ function shopImgSrc(image) {
   if (!image) return '';
   return image.startsWith('http') ? image : `${API_URL}${image}`;
 }
+// The approved Liquid Glass preview's photos, one per product id
+// (preview: 1 hero.jpg, 2 oud.webp, 3 dark.webp, 4 sparkle.jpg,
+// 5 spotlight.webp, 6 goldcap.webp, 7 beige.webp, 8 rose.jpg,
+// 9 rosegold.webp, 10 uncapped.webp — copied byte-for-byte into
+// public/images/). A product's own image (set in admin) always wins;
+// otherwise the preview photo for that id is shown, so the shop
+// looks exactly like the preview. New products (id 11+) keep the
+// shade-bottle fallback until the owner adds a picture.
+const PREVIEW_IMAGES = {
+  1: '/images/hero.jpg', 2: '/images/oud.webp', 3: '/images/dark.webp',
+  4: '/images/sparkle.jpg', 5: '/images/spotlight.webp', 6: '/images/goldcap.webp',
+  7: '/images/beige.webp', 8: '/images/rose.jpg', 9: '/images/rosegold.webp',
+  10: '/images/uncapped.webp',
+};
+function productImg(p) {
+  if (!p) return '';
+  if (p.image) return shopImgSrc(p.image);
+  return PREVIEW_IMAGES[p.id] || '';
+}
 // Starter collections, used until the backend answers — the admin
 // can rename, add or delete collections, and products carry a
 // `collection` field holding the collection name.
@@ -97,6 +116,12 @@ export default function App() {
   // below the hero sets this; the bubble always falls back to the
   // first visible product.
   const [featuredId, setFeaturedId] = useState(null);
+  const cartCountRef = useRef(null);
+  // Bubble cross-fade (preview .bubble.swap): when the featured
+  // fragrance changes, the photo fades out over .45s / scales 1.06
+  // while the next one fades in — same 220ms swap timing as the preview.
+  const [bubbleImg, setBubbleImg] = useState(() => productImg(localProducts[0]));
+  const [bubbleSwap, setBubbleSwap] = useState(false);
   const headerRef = useRef(null);
   const navRef = useRef(null);
   const logoRef = useRef(null);
@@ -258,6 +283,22 @@ export default function App() {
   const shown = filter === 'All' ? visible : visible.filter(p => (p.collection || '') === filter);
   const total = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
   const count = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
+  const featuredImg = featured ? productImg(featured) : '';
+  useEffect(() => {
+    if (theme.heroImage) return;
+    if (!featuredImg || bubbleImg === featuredImg) return;
+    setBubbleSwap(true);
+    const t = setTimeout(() => { setBubbleImg(featuredImg); setBubbleSwap(false); }, 220);
+    return () => clearTimeout(t);
+  }, [featuredImg, theme.heroImage, bubbleImg]);
+  // Bag count bump (preview .bag-count.bump, .45s).
+  useEffect(() => {
+    const el = cartCountRef.current;
+    if (!el || count === 0) return;
+    el.classList.remove('fi-bump');
+    void el.offsetWidth;
+    el.classList.add('fi-bump');
+  }, [count]);
 
   if (admin) return <Admin onBack={() => { window.location.hash = ''; setAdmin(false); }} />;
 
@@ -308,15 +349,23 @@ export default function App() {
 
   return (
     <div className="fi" id="top" style={{ '--fi-primary': theme.colors.primary, '--fi-cream': theme.colors.cream, '--fi-gold': theme.colors.gold, '--fi-button': theme.colors.button }}>
+      <div className="fi-scene" aria-hidden="true">
+        <div className="fi-scene-photo" style={{ backgroundImage: 'url(/images/hero.jpg)' }} />
+        <div className="fi-scene-glow fi-scene-glow-a" />
+        <div className="fi-scene-glow fi-scene-glow-b" />
+        <div className="fi-scene-glow fi-scene-glow-c" />
+        <div className="fi-scene-veil" />
+        <div className="fi-scene-grain" />
+      </div>
       <div className="fi-topbar"><span>{theme.topbarText}</span><span className="fi-topbar-right"><a href="#shop">Search</a><a href="#admin">Account</a></span></div>
       <header ref={headerRef} className={`fi-header${navCollapsed ? ' fi-nav-collapsed' : ''}`} style={{ '--fi-header-bg': theme.headerBg }}>
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
         <nav ref={navRef} className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
-        <div ref={logoRef} className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}</span></div>
+        <div ref={logoRef} className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}<span className="fi-name-sub">LUXURY SCENTS</span></span></div>
         <button className="fi-cart-btn" onClick={() => setCartOpen(!cartOpen)} aria-label="Your bag">
           <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
           <span className="fi-cart-text">Bag ({count}) — ${total}</span>
-          {count > 0 && <span className="fi-cart-count">{count}</span>}
+          {count > 0 && <span ref={cartCountRef} className="fi-cart-count">{count}</span>}
         </button>
       </header>
       {menuOpen && (
@@ -335,7 +384,7 @@ export default function App() {
           <button className="fi-admin-back" onClick={closeProduct}>← Back to the collection</button>
           <div className="fi-detail-grid">
             {detail.image ? (
-              <img className="fi-detail-img" src={detail.image.startsWith('http') ? detail.image : `https://fragrancesin.onrender.com${detail.image}`} alt={detail.name} />
+              <img className="fi-detail-img" src={productImg(detail)} alt={detail.name} />
             ) : (
               <div className="fi-bottle fi-detail-bottle" style={{ background: detail.shade }}><span>FI</span>{detail.tag && <em>{detail.tag}</em>}</div>
             )}
@@ -357,13 +406,14 @@ export default function App() {
           <div className="fi-grid">
             {visible.filter(p => p.id !== detail.id).slice(0, 3).map(p => (
               <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
-                {p.image ? (
-                  <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} /></div>
+                {productImg(p) ? (
+                  <div className="fi-photo"><img src={productImg(p)} alt={p.name} /><span className="fi-no">N° {String(p.id).padStart(2, '0')}</span>{p.tag && <em>{p.tag}</em>}</div>
                 ) : (
                   <div className="fi-bottle" style={{ background: p.shade }}><span>FI</span></div>
                 )}
                 <h3>{p.name}</h3><p>{p.notes}</p>
-                <div className="fi-row"><strong>${p.price}</strong><button onClick={(e) => { e.stopPropagation(); add(p); }}>Add to bag</button></div>
+                {p.serial && <p className="fi-serial">SERIAL · {p.serial}</p>}
+                <div className="fi-row"><strong>${p.price}</strong><button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button></div>
               </article>
             ))}
           </div>
@@ -382,7 +432,7 @@ export default function App() {
           {verifyResult && verifyResult.status === 'ok' && (
             <div className="fi-verify-result fi-verify-ok">
               <strong>✓ Authentic — genuine Fragrances In product</strong>
-              {verifyResult.product.image && <img src={verifyResult.product.image.startsWith('http') ? verifyResult.product.image : `https://fragrancesin.onrender.com${verifyResult.product.image}`} alt={verifyResult.product.name} />}
+              {productImg(verifyResult.product) && <img src={productImg(verifyResult.product)} alt={verifyResult.product.name} />}
               <p><strong>{verifyResult.product.name}</strong> — ${verifyResult.product.price}</p>
               {verifyResult.product.notes && <p>{verifyResult.product.notes}</p>}
             </div>
@@ -498,27 +548,30 @@ export default function App() {
           <a className="fi-cta" href="#shop">{theme.heroButtonText}</a>
         </div>
         <div className="fi-hero-visual">
-          <div className="fi-hero-bubble">
-            {theme.heroImage ? (
-              <img className="fi-hero-bubble-img" src={shopImgSrc(theme.heroImage)} alt="" />
-            ) : featured && featured.image ? (
-              <img className="fi-hero-bubble-img" src={featured.image.startsWith('http') ? featured.image : `${API_URL}${featured.image}`} alt={featured.name} />
-            ) : (
-              <div className="fi-hero-bottle" style={{ background: featured ? featured.shade : '#111111' }}>
-                <span className="fi-hero-cap" />
-                <span className="fi-hero-label"><strong>FI</strong>FRAGRANCES IN</span>
-              </div>
-            )}
+          <div className="fi-hero-stage">
+            <div className={`fi-hero-bubble${bubbleSwap ? ' fi-swap' : ''}`}>
+              {theme.heroImage ? (
+                <img className="fi-hero-bubble-img" src={shopImgSrc(theme.heroImage)} alt="" />
+              ) : featured && bubbleImg ? (
+                <img className="fi-hero-bubble-img" src={bubbleImg} alt={featured.name} />
+              ) : (
+                <div className="fi-hero-bottle" style={{ background: featured ? featured.shade : '#111111' }}>
+                  <span className="fi-hero-cap" />
+                  <span className="fi-hero-label"><strong>FI</strong>FRAGRANCES IN</span>
+                </div>
+              )}
+            </div>
             <span className="fi-hero-bubble-dot fi-hero-bubble-dot-1" aria-hidden="true" />
             <span className="fi-hero-bubble-dot fi-hero-bubble-dot-2" aria-hidden="true" />
+            <span className="fi-hero-bubble-dot fi-hero-bubble-dot-3" aria-hidden="true" />
             {featured && <span className="fi-hero-chip">{featured.name} · ${featured.price}</span>}
           </div>
           {visible.length > 1 && (
             <div className="fi-hero-sats" role="group" aria-label="Choose a fragrance to feature">
               {visible.filter(p => !featured || p.id !== featured.id).slice(0, 4).map(p => (
                 <button key={p.id} type="button" className="fi-hero-sat" onClick={() => setFeaturedId(p.id)} aria-label={`Feature ${p.name}`} title={p.name}>
-                  {p.image ? (
-                    <img src={p.image.startsWith('http') ? p.image : `${API_URL}${p.image}`} alt="" />
+                  {productImg(p) ? (
+                    <img src={productImg(p)} alt="" />
                   ) : (
                     <span style={{ background: p.shade }}>FI</span>
                   )}
@@ -547,8 +600,8 @@ export default function App() {
         <div className="fi-grid fi-best-grid">
           {visible.filter(p => !(theme.hiddenBestIds || []).includes(p.id)).slice(0, 4).map(p => (
             <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
-              {p.image ? (
-                <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
+              {productImg(p) ? (
+                <div className="fi-photo"><img src={productImg(p)} alt={p.name} /><span className="fi-no">N° {String(p.id).padStart(2, '0')}</span>{p.tag && <em>{p.tag}</em>}</div>
               ) : (
                 <div className="fi-bottle" style={{ background: p.shade }}>
                   <span>FI</span>
@@ -557,7 +610,8 @@ export default function App() {
               )}
               <h3>{p.name}</h3>
               <p>{p.notes}</p>
-              <div className="fi-row"><strong>${p.price}</strong><button onClick={(e) => { e.stopPropagation(); add(p); }}>Add to bag</button></div>
+              {p.serial && <p className="fi-serial">SERIAL · {p.serial}</p>}
+              <div className="fi-row"><strong>${p.price}</strong><button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button></div>
             </article>
           ))}
         </div>
@@ -600,8 +654,8 @@ export default function App() {
         <div className="fi-grid">
           {shown.map(p => (
             <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
-              {p.image ? (
-                <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
+              {productImg(p) ? (
+                <div className="fi-photo"><img src={productImg(p)} alt={p.name} /><span className="fi-no">N° {String(p.id).padStart(2, '0')}</span>{p.tag && <em>{p.tag}</em>}</div>
               ) : (
                 <div className="fi-bottle" style={{ background: p.shade }}>
                   <span>FI</span>
@@ -610,7 +664,8 @@ export default function App() {
               )}
               <h3>{p.name}</h3>
               <p>{p.notes}</p>
-              <div className="fi-row"><strong>${p.price}</strong><button onClick={(e) => { e.stopPropagation(); add(p); }}>Add to bag</button></div>
+              {p.serial && <p className="fi-serial">SERIAL · {p.serial}</p>}
+              <div className="fi-row"><strong>${p.price}</strong><button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button></div>
             </article>
           ))}
         </div>
@@ -626,7 +681,7 @@ export default function App() {
           <p>{theme.storyText}</p>
           <a className="fi-cta fi-cta-light" href="#shop">ABOUT US &rarr;</a>
         </div>
-        <div className="fi-story-visual" aria-hidden="true">
+        <div className="fi-story-visual" aria-hidden="true" style={{ backgroundImage: 'linear-gradient(rgba(12,9,6,.2), rgba(12,9,6,.45)), url(/images/tall.webp)' }}>
           {theme.storyImage ? (
             <img className="fi-story-img" src={shopImgSrc(theme.storyImage)} alt="" />
           ) : (
@@ -656,9 +711,11 @@ export default function App() {
       </>)}
 
       <CustomSectionsAt sections={theme.customSections} after="footer" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
-      {cartOpen && (
-        <aside className="fi-cart">
-          <div className="fi-cart-head"><h3>Your bag ({count})</h3><button onClick={() => setCartOpen(false)}>✕</button></div>
+      {/* Bag drawer stays mounted and slides in on transform (preview
+         .drawer, .45s cubic-bezier(.22,.9,.3,1)); hidden = translated
+         off-canvas + visibility:hidden so it is not focusable. */}
+      <aside className={`fi-cart${cartOpen ? ' fi-cart-open' : ''}`} aria-hidden={!cartOpen}>
+        <div className="fi-cart-head"><h3>Your bag ({count})</h3><button onClick={() => setCartOpen(false)}>✕</button></div>
           {cart.length === 0 ? <p>Your bag is empty. Add a fragrance to start.</p> : (
             <>
               {cart.map(i => (
@@ -676,8 +733,7 @@ export default function App() {
               <p className="fi-note">Payments: Cash on Delivery — pay when your order arrives. {apiLive ? 'Connected to backend.' : 'Showing local products — backend waking up.'}</p>
             </>
           )}
-        </aside>
-      )}
+      </aside>
       <footer className="fi-footer fi-footer-new">
         <div className="fi-footer-top">
           <div className="fi-footer-brand"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}</span></div>
@@ -686,6 +742,13 @@ export default function App() {
         </div>
         <div className="fi-footer-bottom"><span>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
       </footer>
+      {/* Mobile bottom glass menu — first four menu links + Bag.
+          The top header stays clean (logo + hamburger only); the full
+          menu, categories and Bag still live in the hamburger too. */}
+      <nav className="fi-bottom-nav" aria-label="Quick menu">
+        {theme.menu.slice(0, 4).map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}
+        <button type="button" className="fi-bottom-bag" onClick={() => setCartOpen(true)}>Bag ({count})</button>
+      </nav>
     </div>
   );
 }

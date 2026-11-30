@@ -141,6 +141,12 @@ const PREVIEW_ICONS = ['\uD83D\uDE9A', '\u2713', '\u25C6', '\u21BB'];
 function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, onPickSection, selectedSectionId, onDeleteSection, onRemoveProduct, onRemoveBest }) {
   const visible = (products || []).filter(p => p.status !== 'Disabled');
   const best = visible.filter(p => !(theme.hiddenBestIds || []).includes(p.id)).slice(0, 4);
+  // Liquid Glass hero, same as the live storefront (App.js): the id of
+  // the fragrance featured in the glass bubble (null = first visible
+  // product). Tapping a satellite bubble below the hero switches it;
+  // preview-only, so nothing is added to a bag from here.
+  const [featuredId, setFeaturedId] = useState(null);
+  const featured = visible.find(p => p.id === featuredId) || visible[0] || null;
   const colors = theme.colors || {};
   // Props for a clickable, editable element. Spreads after className;
   // baseStyle (e.g. the header background colour) is kept, and the
@@ -179,18 +185,37 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
           <p className="fi-sub" {...pick('heroSubtext')}>{theme.heroSubtext}</p>
           <span className="fi-cta" {...pick('heroButtonText')}>{theme.heroButtonText}</span>
         </div>
-        <div className="fi-hero-visual" aria-hidden="true" {...pick('heroImage')}>
-          {theme.heroImage ? (
-            <img className="fi-hero-img" src={imgSrc(theme.heroImage)} alt="" />
-          ) : (
-            <>
-              <span className="fi-hero-flower">&#10047;</span>
-              <div className="fi-hero-bottle" style={{ background: best[0] ? best[0].shade : '#111111' }}>
+        <div className="fi-hero-visual" {...pick('heroImage')}>
+          <div className="fi-hero-bubble">
+            {theme.heroImage ? (
+              <img className="fi-hero-bubble-img" src={imgSrc(theme.heroImage)} alt="" />
+            ) : featured && featured.image ? (
+              <img className="fi-hero-bubble-img" src={imgSrc(featured.image)} alt={featured.name} />
+            ) : (
+              <div className="fi-hero-bottle" style={{ background: featured ? featured.shade : '#111111' }}>
                 <span className="fi-hero-cap" />
                 <span className="fi-hero-label"><strong>FI</strong>FRAGRANCES IN</span>
               </div>
-              <span className="fi-hero-flower fi-hero-flower-2">&#10047;</span>
-            </>
+            )}
+            <span className="fi-hero-bubble-dot fi-hero-bubble-dot-1" aria-hidden="true" />
+            <span className="fi-hero-bubble-dot fi-hero-bubble-dot-2" aria-hidden="true" />
+            {featured && <span className="fi-hero-chip">{featured.name} · ${featured.price}</span>}
+          </div>
+          {visible.length > 1 && (
+            <div className="fi-hero-sats" role="group" aria-label="Choose a fragrance to feature" onClick={e => e.stopPropagation()}>
+              {visible.filter(p => !featured || p.id !== featured.id).slice(0, 4).map(p => (
+                <button key={p.id} type="button" className="fi-hero-sat" onClick={e => { e.stopPropagation(); setFeaturedId(p.id); }} aria-label={`Feature ${p.name}`} title={p.name}>
+                  {p.image ? (
+                    <img src={imgSrc(p.image)} alt="" />
+                  ) : (
+                    <span style={{ background: p.shade }}>FI</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          {featured && (
+            <button type="button" className="fi-hero-add" title="Preview only — does not add to the bag" onClick={e => e.stopPropagation()}>Add to bag — ${featured.price}</button>
           )}
         </div>
       </section>
