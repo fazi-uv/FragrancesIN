@@ -36,6 +36,9 @@ const DEFAULT_THEME = {
   heroHeadingSize: 'normal',
   heroHeadingColor: '',
   customSections: [],
+  // Products hidden from the built-in Best Sellers grid only — they
+  // stay in All Products, the shop grid and every AI section.
+  hiddenBestIds: [],
   menu: [
     { label: 'Home', href: '#top' },
     { label: 'Shop', href: '#shop' },
@@ -62,7 +65,11 @@ function mergeTheme(data) {
     heroHeadingSize: d.heroHeadingSize === 'large' ? 'large' : 'normal',
     heroHeadingColor: typeof d.heroHeadingColor === 'string' ? d.heroHeadingColor : '',
     customSections: normalizeSections(d.customSections),
-    menu: menuList.length ? menuList : DEFAULT_THEME.menu,
+    // A saved menu is respected even when it is empty — falling back
+    // to the defaults here used to resurrect menu items the owner had
+    // removed. Only a missing/non-array menu gets the defaults.
+    menu: Array.isArray(d.menu) ? menuList : DEFAULT_THEME.menu,
+    hiddenBestIds: Array.isArray(d.hiddenBestIds) ? d.hiddenBestIds.filter(id => typeof id === 'number') : [],
   };
 }
 
@@ -125,9 +132,9 @@ const PREVIEW_ICONS = ['\uD83D\uDE9A', '\u2713', '\u25C6', '\u21BB'];
 // to that element (no side bar); typing there updates the draft theme
 // instantly in the preview. Preview-only: its buttons and links do
 // nothing (no navigation, nothing added to a bag).
-function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, onPickSection, selectedSectionId }) {
+function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, onPickSection, selectedSectionId, onDeleteSection, onRemoveProduct, onRemoveBest }) {
   const visible = (products || []).filter(p => p.status !== 'Disabled');
-  const best = visible.slice(0, 4);
+  const best = visible.filter(p => !(theme.hiddenBestIds || []).includes(p.id)).slice(0, 4);
   const colors = theme.colors || {};
   // Props for a clickable, editable element. Spreads after className;
   // baseStyle (e.g. the header background colour) is kept, and the
@@ -147,7 +154,7 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
     </div>
   ) : null;
   const aiSections = (anchor) => (
-    <CustomSectionsAt sections={theme.customSections} after={anchor} products={products} imgSrc={imgSrc} colors={colors} editable={editable} selectedId={selectedSectionId} onPick={onPickSection} previewOnly />
+    <CustomSectionsAt sections={theme.customSections} after={anchor} products={products} imgSrc={imgSrc} colors={colors} editable={editable} selectedId={selectedSectionId} onPick={onPickSection} onDelete={onDeleteSection} onRemoveProduct={onRemoveProduct} previewOnly />
   );
   return (
     <div className="fi fi-theme-live" style={{ '--fi-primary': colors.primary, '--fi-cream': colors.cream, '--fi-gold': colors.gold, '--fi-button': colors.button }}>
@@ -195,6 +202,9 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
         <div className="fi-grid">
           {best.map(p => (
             <article key={p.id} className="fi-card" {...pick('product')}>
+              {editable && onRemoveBest && (
+                <button type="button" className="fi-card-remove" title={`Remove ${p.name} from Best Sellers`} aria-label={`Remove ${p.name} from Best Sellers`} onClick={(e) => { e.stopPropagation(); onRemoveBest(p); }}>✕</button>
+              )}
               {p.image ? (
                 <div className="fi-photo"><img src={imgSrc(p.image)} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
               ) : (
@@ -280,6 +290,17 @@ export default function Admin({ onBack }) {
   const [catFilter, setCatFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [selected, setSelected] = useState([]);
+  // Product details, opened by clicking a product row: the expanded
+  // panel edits the product right in the list (see openProductDetail).
+  const [expandedId, setExpandedId] = useState(null);
+  const [detailForm, setDetailForm] = useState(null);
+  const [detailMsg, setDetailMsg] = useState('');
+  const [detailSaving, setDetailSaving] = useState(false);
+  // Inline stock/price editing: which cell is being edited, its draft
+  // value, and a flag so Escape cancels instead of saving on blur.
+  const [cellEdit, setCellEdit] = useState(null);
+  const [cellDraft, setCellDraft] = useState('');
+  const cellCancel = useRef(false);
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' });
   const [forgotMode, setForgotMode] = useState(false);
   const [forgotEmail, setForgotEmail] = useState(ADMIN_EMAIL);
@@ -372,9 +393,9 @@ export default function Admin({ onBack }) {
 
   // Download the currently shown orders as a CSV file.
   const exportOrdersCSV = () => {
-    const rows = [['Order ID', 'Date', 'Customer', 'Email', 'Phone', 'Address', 'Items', 'Total', 'Payment', 'Status']];
+    const rows = [['Order ID', 'Date', 'Customer', 'Email', 'Phone', 'Address', 'Postal Code', 'Items', 'Total', 'Payment', 'Status']];
     for (const o of visibleOrders) {
-      rows.push([o.id, new Date(o.createdAt).toLocaleString(), o.customer?.name || '', o.customer?.email || '', o.customer?.phone || '', o.customer?.address || '', (o.items || []).map(i => `${i.name} x${i.qty || 1}`).join('; '), o.total, 'Cash on Delivery', orderStatus(o)]);
+      rows.push([o.id, new Date(o.createdAt).toLocaleString(), o.customer?.name || '', o.customer?.email || '', o.customer?.phone || '', o.customer?.address || '', o.customer?.postalCode || '', (o.items || []).map(i => `${i.name} x${i.qty || 1}`).join('; '), o.total, 'Cash on Delivery', orderStatus(o)]);
     }
     const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
@@ -397,12 +418,12 @@ export default function Admin({ onBack }) {
   };
   const printLabel = (o) => {
     const c = o.customer || {};
-    printDoc(`Shipping label — Order #${o.id}`, `<h1>Fragrances In — Shipping Label</h1><p><strong>Order #${o.id}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Ship to:</strong><br>${esc(c.name || '-')}<br>${esc(c.address || '')}<br>${esc(c.phone || '')}<br>${esc(c.email || '')}</p><p><strong>Items:</strong><br>${(o.items || []).map(i => esc(`${i.name} x${i.qty || 1}`)).join('<br>') || '-'}</p><p><strong>Total:</strong> $${o.total} — Cash on Delivery</p>`);
+    printDoc(`Shipping label — Order #${o.id}`, `<h1>Fragrances In — Shipping Label</h1><p><strong>Order #${o.id}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Ship to:</strong><br>${esc(c.name || '-')}<br>${esc(c.address || '')}${c.postalCode ? `<br>${esc(c.postalCode)}` : ''}<br>${esc(c.phone || '')}<br>${esc(c.email || '')}</p><p><strong>Items:</strong><br>${(o.items || []).map(i => esc(`${i.name} x${i.qty || 1}`)).join('<br>') || '-'}</p><p><strong>Total:</strong> $${o.total} — Cash on Delivery</p>`);
   };
   const printInvoice = (o) => {
     const c = o.customer || {};
     const rows = (o.items || []).map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty || 1}</td><td>$${i.price}</td><td>$${(Number(i.price) || 0) * (i.qty || 1)}</td></tr>`).join('');
-    printDoc(`Invoice — Order #${o.id}`, `<h1>Fragrances In — Invoice</h1><p><strong>Order #${o.id}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Bill to:</strong> ${esc(c.name || '-')} — ${esc(c.email || '')} ${esc(c.phone || '')}<br>${esc(c.address || '')}</p><table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p><strong>Total: $${o.total}</strong></p><p>Payment: Cash on Delivery — Status: ${esc(orderStatus(o))}</p>`);
+    printDoc(`Invoice — Order #${o.id}`, `<h1>Fragrances In — Invoice</h1><p><strong>Order #${o.id}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Bill to:</strong> ${esc(c.name || '-')} — ${esc(c.email || '')} ${esc(c.phone || '')}<br>${esc(c.address || '')}${c.postalCode ? `, ${esc(c.postalCode)}` : ''}</p><table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p><strong>Total: $${o.total}</strong></p><p>Payment: Cash on Delivery — Status: ${esc(orderStatus(o))}</p>`);
   };
 
   const uploadImage = async (file) => {
@@ -469,6 +490,79 @@ export default function Admin({ onBack }) {
     await Promise.all(selected.map(id => fetch(`${API_URL}/api/products/${id}`, { method: 'DELETE', headers: headers() })));
     setSelected([]);
     load();
+  };
+
+  // Click a product row to see and edit its details right in the list.
+  // The panel is a copy of the product: saving PUTs the whole product
+  // and updates the list in place; the list itself is never changed
+  // optimistically, so a failed save leaves the old values on screen.
+  const openProductDetail = (p) => {
+    if (expandedId === p.id) { setExpandedId(null); setDetailForm(null); return; }
+    setDetailForm({ id: p.id, name: p.name, price: String(p.price), notes: p.notes || '', tag: p.tag || '', shade: p.shade || '#111111', image: p.image || '', description: p.description || '', stock: String(p.stock ?? 0), category: p.category || '', status: p.status || 'Available', serial: p.serial || '', collection: p.collection || '' });
+    setDetailMsg('');
+    setExpandedId(p.id);
+  };
+  const saveDetailProduct = async (e) => {
+    e.preventDefault();
+    if (!detailForm || !detailForm.name || detailForm.price === '') { setDetailMsg('Name and price are required.'); return; }
+    const price = Number(detailForm.price);
+    const stock = detailForm.stock === '' ? 0 : Number(detailForm.stock);
+    if (Number.isNaN(price) || price < 0) { setDetailMsg('Price must be 0 or more.'); return; }
+    if (!Number.isInteger(stock) || stock < 0) { setDetailMsg('Stock must be a whole number of 0 or more.'); return; }
+    setDetailSaving(true);
+    setDetailMsg('Saving…');
+    const body = { name: detailForm.name, price, notes: detailForm.notes, tag: detailForm.tag, shade: detailForm.shade, image: detailForm.image, description: detailForm.description, stock, category: detailForm.category, status: detailForm.status, serial: detailForm.serial, collection: detailForm.collection };
+    try {
+      const res = await fetch(`${API_URL}/api/products/${detailForm.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers() }, body: JSON.stringify(body) });
+      if (res.status === 401) { setDetailMsg('Not authorised — log out and log in again with the current password.'); setDetailSaving(false); return; }
+      if (!res.ok) throw new Error('Save failed');
+      const updated = await res.json();
+      setProducts(list => list.map(x => x.id === updated.id ? norm(updated) : x));
+      setDetailMsg(`"${updated.name}" updated.`);
+    } catch { setDetailMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
+    setDetailSaving(false);
+  };
+
+  // Inline stock / price editing in the table: click the value, type,
+  // then press Enter or click away to save just that one field.
+  // The list updates straight away and rolls back if the save fails.
+  const commitInline = async (p, field) => {
+    if (cellCancel.current) { cellCancel.current = false; setCellEdit(null); return; }
+    const raw = cellDraft;
+    setCellEdit(null);
+    if (field === 'stock') {
+      const v = Number(raw);
+      if (raw === '' || !Number.isInteger(v) || v < 0) { setMsg('Stock must be a whole number of 0 or more.'); return; }
+      if (v === (p.stock ?? 0)) return;
+      const prev = p.stock ?? 0;
+      setProducts(list => list.map(x => x.id === p.id ? { ...x, stock: v } : x));
+      try {
+        const res = await fetch(`${API_URL}/api/products/${p.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers() }, body: JSON.stringify({ stock: v }) });
+        if (!res.ok) throw new Error('save failed');
+        const updated = await res.json();
+        setProducts(list => list.map(x => x.id === p.id ? norm(updated) : x));
+        setMsg(`Stock for "${p.name}" is now ${v}.`);
+      } catch {
+        setProducts(list => list.map(x => x.id === p.id ? { ...x, stock: prev } : x));
+        setMsg('Could not save the stock — try again.');
+      }
+      return;
+    }
+    const v = Number(raw);
+    if (raw === '' || Number.isNaN(v) || v < 0) { setMsg('Price must be 0 or more.'); return; }
+    if (v === Number(p.price)) return;
+    const prev = Number(p.price);
+    setProducts(list => list.map(x => x.id === p.id ? { ...x, price: v } : x));
+    try {
+      const res = await fetch(`${API_URL}/api/products/${p.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers() }, body: JSON.stringify({ price: v }) });
+      if (!res.ok) throw new Error('save failed');
+      const updated = await res.json();
+      setProducts(list => list.map(x => x.id === p.id ? norm(updated) : x));
+      setMsg(`Price for "${p.name}" is now $${v}.`);
+    } catch {
+      setProducts(list => list.map(x => x.id === p.id ? { ...x, price: prev } : x));
+      setMsg('Could not save the price — try again.');
+    }
   };
 
   // Collections — create / rename / edit / delete. A collection is a
@@ -614,21 +708,56 @@ export default function Admin({ onBack }) {
     } catch { setThemeMsg('Image upload failed. Try a smaller JPG/PNG, or paste an image link instead.'); }
   };
 
+  // POST one theme object to the backend. Throws 'auth' / 'not-live' /
+  // 'save' / 'unreachable' so callers can show the right message.
+  const postTheme = async (nextTheme) => {
+    try {
+      const res = await fetch(`${API_URL}/api/theme`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers() },
+        body: JSON.stringify(nextTheme),
+      });
+      if (res.status === 401) throw new Error('auth');
+      if (res.status === 404) throw new Error('not-live');
+      if (!res.ok) throw new Error('save');
+    } catch (err) {
+      if (err.message === 'auth' || err.message === 'not-live' || err.message === 'save') throw err;
+      throw new Error('unreachable');
+    }
+  };
+  const themeSaveErrorMsg = (err) => err.message === 'auth'
+    ? 'Not authorised — log out and log in again with the current password.'
+    : err.message === 'not-live'
+      ? 'Backend update is not live yet — Render is still deploying the new code. Wait a few minutes and try again.'
+      : err.message === 'unreachable'
+        ? 'Could not reach the backend — Render may be waking up. Try again in a minute.'
+        : 'Could not save the theme.';
+
   const saveTheme = async (e) => {
     if (e) e.preventDefault();
     setThemeSaving(true);
     setThemeMsg('Saving theme…');
     try {
-      const res = await fetch(`${API_URL}/api/theme`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...headers() },
-        body: JSON.stringify(themeForm),
-      });
-      if (res.status === 401) { setThemeMsg('Not authorised — log out and log in again with the current password.'); setThemeSaving(false); return; }
-      if (res.status === 404) { setThemeMsg('Backend update is not live yet — Render is still deploying the new code. Wait a few minutes and try again.'); setThemeSaving(false); return; }
-      if (!res.ok) { setThemeMsg('Could not save the theme.'); setThemeSaving(false); return; }
+      await postTheme(themeForm);
       setThemeMsg('Theme saved. Open Preview to see it on the shop — Vercel serves the same front end, so it applies as soon as the backend has it.');
-    } catch { setThemeMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
+    } catch (err) { setThemeMsg(themeSaveErrorMsg(err)); }
+    setThemeSaving(false);
+  };
+  // Apply a removal to the draft theme AND save it at once, so a
+  // refresh never brings the removed thing back. On failure the draft
+  // is rolled back and the user is told the removal did not stick.
+  const removeAndSave = async (nextTheme, okMsg, failMsg) => {
+    const prev = themeForm;
+    setThemeForm(nextTheme);
+    setThemeSaving(true);
+    setThemeMsg('Saving…');
+    try {
+      await postTheme(nextTheme);
+      setThemeMsg(okMsg);
+    } catch (err) {
+      setThemeForm(prev);
+      setThemeMsg(`${failMsg} ${themeSaveErrorMsg(err)}`);
+    }
     setThemeSaving(false);
   };
 
@@ -660,24 +789,75 @@ export default function Admin({ onBack }) {
     setThemeForm(f => ({ ...f, menu: f.menu.map((m, j) => j === i ? { ...m, [key]: value } : m) }));
   };
   const moveMenuItem = (i, dir) => {
-    setThemeForm(f => {
-      const menu = [...f.menu];
-      const j = i + dir;
-      if (j < 0 || j >= menu.length) return f;
-      [menu[i], menu[j]] = [menu[j], menu[i]];
-      return { ...f, menu };
-    });
+    const menu = [...themeForm.menu];
+    const j = i + dir;
+    if (j < 0 || j >= menu.length) return;
+    [menu[i], menu[j]] = [menu[j], menu[i]];
+    removeAndSave({ ...themeForm, menu }, 'Menu order saved.', 'Could not move the menu item — it is still in place.');
   };
   const addMenuItem = () => {
-    setThemeForm(f => ({ ...f, menu: [...f.menu, { label: 'New link', href: '#shop' }] }));
+    removeAndSave(
+      { ...themeForm, menu: [...themeForm.menu, { label: 'New link', href: '#shop' }] },
+      'Menu item added.',
+      'Could not add the menu item. Try again.',
+    );
   };
   const removeMenuItem = (i) => {
     if (themeForm.menu.length <= 1) { setThemeMsg('The menu needs at least one item.'); return; }
-    setThemeForm(f => ({ ...f, menu: f.menu.filter((_, j) => j !== i) }));
+    // Saves right away — removing a link used to only change the draft,
+    // so a refresh brought it straight back.
+    removeAndSave(
+      { ...themeForm, menu: themeForm.menu.filter((_, j) => j !== i) },
+      'Menu item removed.',
+      'Could not remove the menu item — it is still there.',
+    );
   };
   const resetMenu = () => {
-    setThemeForm(f => ({ ...f, menu: DEFAULT_THEME.menu }));
-    setThemeMsg('Menu reset to the default — press Save Menu to apply it.');
+    removeAndSave({ ...themeForm, menu: DEFAULT_THEME.menu }, 'Menu reset to the default.', 'Could not reset the menu. Try again.');
+  };
+  // Delete an AI section, hide a product from one AI section, or hide
+  // a product from Best Sellers — all save right away, like menu removal.
+  const deleteAiSection = (section) => {
+    if (!window.confirm(`Remove this "${section.heading || section.type}" section from the theme?`)) return;
+    removeAndSave(
+      { ...themeForm, customSections: (themeForm.customSections || []).filter(x => x.id !== section.id) },
+      'Section removed.',
+      'Could not remove the section — it is still there.',
+    );
+  };
+  const hideProductInSection = (section, product) => {
+    const hidden = [...(((themeForm.customSections || []).find(x => x.id === section.id) || {}).hiddenProductIds || [])];
+    if (hidden.includes(product.id)) return;
+    hidden.push(product.id);
+    removeAndSave(
+      { ...themeForm, customSections: (themeForm.customSections || []).map(x => x.id === section.id ? { ...x, hiddenProductIds: hidden } : x) },
+      `"${product.name}" removed from this section. It stays in All Products.`,
+      'Could not remove the product — it is still there.',
+    );
+  };
+  const restoreProductInSection = (sectionId, productId) => {
+    removeAndSave(
+      { ...themeForm, customSections: (themeForm.customSections || []).map(x => x.id === sectionId ? { ...x, hiddenProductIds: (x.hiddenProductIds || []).filter(id => id !== productId) } : x) },
+      'Product is back in this section.',
+      'Could not restore the product. Try again.',
+    );
+  };
+  const hideBestProduct = (product) => {
+    const hidden = [...(themeForm.hiddenBestIds || [])];
+    if (hidden.includes(product.id)) return;
+    hidden.push(product.id);
+    removeAndSave(
+      { ...themeForm, hiddenBestIds: hidden },
+      `"${product.name}" removed from Best Sellers. It stays in All Products.`,
+      'Could not remove the product — it is still there.',
+    );
+  };
+  const restoreBestProduct = (productId) => {
+    removeAndSave(
+      { ...themeForm, hiddenBestIds: (themeForm.hiddenBestIds || []).filter(id => id !== productId) },
+      'Product is back in Best Sellers.',
+      'Could not restore the product. Try again.',
+    );
   };
 
   // Click-to-edit: open the small editor panel next to the element the
@@ -812,10 +992,14 @@ export default function Admin({ onBack }) {
       if (!s) return (<p>This section was removed — close this panel and try again.</p>);
       const setSection = (patch) => setThemeForm(f => ({ ...f, customSections: (f.customSections || []).map(x => x.id === id ? { ...x, ...patch } : x) }));
       const deleteSection = () => {
-        if (!window.confirm(`Remove this "${s.heading || s.type}" section from the preview?`)) return;
-        setThemeForm(f => ({ ...f, customSections: (f.customSections || []).filter(x => x.id !== id) }));
+        if (!window.confirm(`Remove this "${s.heading || s.type}" section from the theme?`)) return;
         setEditPop(null);
-        setThemeMsg('Section removed from the preview — press Save Theme to apply it.');
+        // Saves right away, like the Delete button on the section itself.
+        removeAndSave(
+          { ...themeForm, customSections: (themeForm.customSections || []).filter(x => x.id !== id) },
+          'Section removed.',
+          'Could not remove the section — it is still there.',
+        );
       };
       return (<>
         <button type="button" className="fi-ai-edit-btn" onClick={openAiEdit}>✦ Edit with AI</button>
@@ -828,6 +1012,18 @@ export default function Admin({ onBack }) {
         {s.type === 'products' && (<>
           <label>Collection<input value={s.collection} onChange={e => setSection({ collection: e.target.value })} placeholder="Leave empty for all products" /></label>
           <label>How many products<input type="number" min="1" max="8" value={s.count} onChange={e => setSection({ count: Math.min(8, Math.max(1, Number(e.target.value) || 4)) })} /></label>
+          {(s.hiddenProductIds || []).length > 0 && (<>
+            <p className="fi-note">Hidden from this section — the products stay in All Products. Tap × on a card in the preview to hide another.</p>
+            {(s.hiddenProductIds || []).map(pid => {
+              const p = (products || []).find(x => x.id === pid);
+              return (
+                <div key={pid} className="fi-theme-row">
+                  <span>{p ? p.name : `Product #${pid}`}</span>
+                  <button type="button" onClick={() => restoreProductInSection(id, pid)}>Show again</button>
+                </div>
+              );
+            })}
+          </>)}
         </>)}
         <div className="fi-theme-row">
           <label>Background colour</label>
@@ -888,7 +1084,22 @@ export default function Admin({ onBack }) {
       </>);
     }
     if (key === 'storyText' || key === 'subscribeHeading') return (<label>{editPopTitle(key)}<textarea autoFocus rows="3" value={themeForm[key]} onChange={e => setThemeForm({ ...themeForm, [key]: e.target.value })} /></label>);
-    if (key === 'bestHeading' || key === 'storyHeading' || key === 'subscribeEyebrow' || key === 'footerText') return (<label>{editPopTitle(key)}<input autoFocus value={themeForm[key]} onChange={e => setThemeForm({ ...themeForm, [key]: e.target.value })} /></label>);
+    if (key === 'bestHeading') return (<>
+      <label>Best Sellers heading<input autoFocus value={themeForm.bestHeading} onChange={e => setThemeForm({ ...themeForm, bestHeading: e.target.value })} /></label>
+      {(themeForm.hiddenBestIds || []).length > 0 && (<>
+        <p className="fi-note">Hidden from Best Sellers — the products stay in All Products. Tap × on a card in the preview to hide another.</p>
+        {themeForm.hiddenBestIds.map(pid => {
+          const p = (products || []).find(x => x.id === pid);
+          return (
+            <div key={pid} className="fi-theme-row">
+              <span>{p ? p.name : `Product #${pid}`}</span>
+              <button type="button" onClick={() => restoreBestProduct(pid)}>Show again</button>
+            </div>
+          );
+        })}
+      </>)}
+    </>);
+    if (key === 'storyHeading' || key === 'subscribeEyebrow' || key === 'footerText') return (<label>{editPopTitle(key)}<input autoFocus value={themeForm[key]} onChange={e => setThemeForm({ ...themeForm, [key]: e.target.value })} /></label>);
     if (key === 'colors') return (<>
       {[['primary', 'Primary — burgundy (top bar, hero, story, footer)'], ['cream', 'Cream background'], ['gold', 'Gold accent'], ['button', 'Button colour (Subscribe button)']].map(([k, label]) => (
         <div key={k} className="fi-theme-row">
@@ -1023,7 +1234,7 @@ export default function Admin({ onBack }) {
         <div className="fi-adm-brand"><span className="fi-mark">FI</span><span>FRAGRANCES IN</span></div>
         <nav>
           {nav.map(([key, label]) => (
-            <button key={key} className={tab === key || (key === 'products' && tab === 'add') ? 'active' : ''} onClick={() => { setTab(key); setMsg(''); if (key !== 'add') setForm(EMPTY_FORM); }}>{label}</button>
+            <button key={key} className={tab === key || (key === 'products' && tab === 'add') ? 'active' : ''} onClick={() => { setTab(key); setMsg(''); if (key !== 'add') setForm(EMPTY_FORM); if (key === 'orders') setOrderStatusFilter('Pending'); }}>{label}{key === 'orders' && orderCounts.Pending > 0 && <span className="fi-nav-badge" title={`${orderCounts.Pending} new order(s)`}>{orderCounts.Pending}</span>}</button>
           ))}
         </nav>
         <div className="fi-adm-side-foot">
@@ -1053,7 +1264,7 @@ export default function Admin({ onBack }) {
           <div>
             <div className="fi-stats">
               <div className="fi-stat"><strong>{products.length}</strong><span>Products live</span></div>
-              <div className="fi-stat"><strong>{orders.length}</strong><span>Orders</span></div>
+              <div className="fi-stat"><strong>{orders.length}</strong><span>Total orders</span></div>
               <div className="fi-stat"><strong>${revenue}</strong><span>Total sales</span></div>
             </div>
             <h2>Sales — last 7 days</h2>
@@ -1126,13 +1337,14 @@ export default function Admin({ onBack }) {
                           {prod && prod.image ? <img className="fi-admin-thumb" src={imgSrc(prod.image)} alt="" /> : <span className="fi-adm-swatch" style={{ background: (prod && prod.shade) || '#111' }}>FI</span>}
                           <span>
                             {(o.items || []).map((i, ix) => <span key={ix}><strong>{i.name}</strong><small>Quantity: {i.qty || 1}</small></span>)}
-                            <small>{o.customer?.email || ''}{o.customer?.phone ? ` • ${o.customer.phone}` : ''}{o.customer?.address ? ` • ${o.customer.address}` : ''}</small>
+                            <small>{o.customer?.email || ''}{o.customer?.phone ? ` • ${o.customer.phone}` : ''}{o.customer?.address ? ` • ${o.customer.address}` : ''}{o.customer?.postalCode ? ` • Postal code ${o.customer.postalCode}` : ''}</small>
                           </span>
                         </div>
                         <div className="fi-ord-price"><strong>${o.total}</strong></div>
                         <div className="fi-ord-pay">Cash on Delivery</div>
                         <div className="fi-ord-status">
                           <span className={`fi-ord-badge ${orderStatus(o).toLowerCase()}`}>{orderStatus(o)}</span>
+                          {orderStatus(o) === 'Pending' && <span className="fi-ord-new">New</span>}
                           <small>{ORDER_STATUS_NOTES[orderStatus(o)]}</small>
                         </div>
                         <div className="fi-ord-actions">
@@ -1176,27 +1388,75 @@ export default function Admin({ onBack }) {
                 <thead><tr><th><input type="checkbox" checked={filtered.length > 0 && filtered.every(p => selected.includes(p.id))} onChange={e => setSelected(e.target.checked ? filtered.map(p => p.id) : [])} aria-label="Select all" /></th><th>Name</th><th>Serial</th><th>Collection</th><th>Status</th><th>Stock</th><th>Price</th><th>Actions</th></tr></thead>
                 <tbody>
                   {filtered.map(p => (
-                    <tr key={p.id}>
+                    <React.Fragment key={p.id}>
+                    <tr>
                       <td><input type="checkbox" checked={selected.includes(p.id)} onChange={e => setSelected(s => e.target.checked ? [...s, p.id] : s.filter(x => x !== p.id))} aria-label={`Select ${p.name}`} /></td>
                       <td>
-                        <span className="fi-adm-cell-name">
+                        <span className="fi-adm-cell-name fi-adm-name-click" title="Click to view & edit details" onClick={() => openProductDetail(p)}>
                           {p.image ? <img className="fi-admin-thumb" src={imgSrc(p.image)} alt="" /> : <span className="fi-adm-swatch" style={{ background: p.shade || '#111' }}>FI</span>}
-                          <span><strong>{p.name}</strong><small>{p.notes}{p.category ? ` • ${p.category}` : ''}</small></span>
+                          <span><strong>{p.name}</strong><small>{p.notes}{p.category ? ` • ${p.category}` : ''}</small><small>{expandedId === p.id ? '▴ Hide details' : '▾ Click to view & edit details'}</small></span>
                         </span>
                       </td>
                       <td>{p.serial || '\u2014'}</td>
                       <td>{p.collection || '\u2014'}</td>
                       <td><button className={`fi-adm-status ${p.status === 'Disabled' ? 'off' : 'on'}`} onClick={() => toggleStatus(p)} title="Click to change status"><span className="fi-adm-dot" />{p.status || 'Available'}</button></td>
-                      <td className={p.stock <= 5 ? 'fi-adm-stock-low' : ''}>{p.stock ?? 0}</td>
-                      <td>${p.price}</td>
+                      <td className={p.stock <= 5 ? 'fi-adm-stock-low' : ''}>{cellEdit && cellEdit.id === p.id && cellEdit.field === 'stock' ? (
+                        <input className="fi-adm-inline" type="number" min="0" step="1" value={cellDraft} autoFocus aria-label={`Stock for ${p.name}`}
+                          onChange={e => setCellDraft(e.target.value)}
+                          onBlur={() => commitInline(p, 'stock')}
+                          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { cellCancel.current = true; e.currentTarget.blur(); } }} />
+                      ) : (
+                        <span className="fi-adm-cell-edit" title="Click to edit stock" onClick={() => { setCellEdit({ id: p.id, field: 'stock' }); setCellDraft(String(p.stock ?? 0)); }}>{p.stock ?? 0}</span>
+                      )}</td>
+                      <td>{cellEdit && cellEdit.id === p.id && cellEdit.field === 'price' ? (
+                        <input className="fi-adm-inline" type="number" min="0" step="0.01" value={cellDraft} autoFocus aria-label={`Price for ${p.name}`}
+                          onChange={e => setCellDraft(e.target.value)}
+                          onBlur={() => commitInline(p, 'price')}
+                          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { cellCancel.current = true; e.currentTarget.blur(); } }} />
+                      ) : (
+                        <span className="fi-adm-cell-edit" title="Click to edit price" onClick={() => { setCellEdit({ id: p.id, field: 'price' }); setCellDraft(String(p.price)); }}>${p.price}</span>
+                      )}</td>
                       <td><button onClick={() => editProduct(p)}>Edit</button> <button onClick={() => deleteProduct(p.id, p.name)}>Delete</button></td>
                     </tr>
+                    {expandedId === p.id && detailForm && (
+                      <tr className="fi-adm-detail-row">
+                        <td colSpan="8">
+                          <form className="fi-adm-detail" onSubmit={saveDetailProduct}>
+                            <div className="fi-adm-detail-head">
+                              {detailForm.image ? <img className="fi-admin-thumb" src={imgSrc(detailForm.image)} alt="" /> : <span className="fi-adm-swatch" style={{ background: detailForm.shade || '#111' }}>FI</span>}
+                              <strong>{detailForm.name || 'Product details'}</strong>
+                              <span className="fi-note">ID #{p.id}</span>
+                            </div>
+                            <label>Name<input value={detailForm.name} onChange={e => setDetailForm({ ...detailForm, name: e.target.value })} /></label>
+                            <label>Price ($)<input type="number" min="0" step="0.01" value={detailForm.price} onChange={e => setDetailForm({ ...detailForm, price: e.target.value })} /></label>
+                            <label>Stock / quantity<input type="number" min="0" step="1" value={detailForm.stock} onChange={e => setDetailForm({ ...detailForm, stock: e.target.value })} /></label>
+                            <label>Category<input list="fi-categories-detail" value={detailForm.category} onChange={e => setDetailForm({ ...detailForm, category: e.target.value })} /></label>
+                            <datalist id="fi-categories-detail">{categories.map(c => <option key={c} value={c} />)}</datalist>
+                            <label>Collection<select value={detailForm.collection} onChange={e => setDetailForm({ ...detailForm, collection: e.target.value })}><option value="">— No collection —</option>{collections.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}</select></label>
+                            <label>Status<select value={detailForm.status} onChange={e => setDetailForm({ ...detailForm, status: e.target.value })}><option value="Available">Available</option><option value="Disabled">Disabled</option></select></label>
+                            <label>Serial<input value={detailForm.serial} onChange={e => setDetailForm({ ...detailForm, serial: e.target.value })} /></label>
+                            <label>Tag<input value={detailForm.tag} onChange={e => setDetailForm({ ...detailForm, tag: e.target.value })} /></label>
+                            <label>Colour<input type="color" value={detailForm.shade} onChange={e => setDetailForm({ ...detailForm, shade: e.target.value })} /></label>
+                            <label>Image link<input value={detailForm.image} onChange={e => setDetailForm({ ...detailForm, image: e.target.value })} placeholder="https://…" /></label>
+                            <label className="fi-adm-detail-wide">Notes<input value={detailForm.notes} onChange={e => setDetailForm({ ...detailForm, notes: e.target.value })} /></label>
+                            <label className="fi-adm-detail-wide">Description<textarea rows="3" value={detailForm.description} onChange={e => setDetailForm({ ...detailForm, description: e.target.value })} /></label>
+                            <div className="fi-adm-detail-actions">
+                              <button type="submit" disabled={detailSaving}>{detailSaving ? 'Saving…' : 'Save changes'}</button>
+                              <button type="button" onClick={() => { setExpandedId(null); setDetailForm(null); }}>Cancel</button>
+                              <button type="button" onClick={() => deleteProduct(p.id, p.name)}>Delete product</button>
+                              {detailMsg && <span className="fi-admin-msg">{detailMsg}</span>}
+                            </div>
+                          </form>
+                        </td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                   ))}
                 </tbody>
               </table>
               {filtered.length === 0 && <p className="fi-empty">No products match these filters.</p>}
             </div>
-            <p className="fi-note">Showing {filtered.length} of {products.length} products. Click a status to make a product Available or Disabled — Disabled products do not show in the shop. Use Edit to change a product's name, price, stock or category.</p>
+            <p className="fi-note">Showing {filtered.length} of {products.length} products. Click a product name to see and edit all its details right here. Click a price or stock value to change it — it saves straight away. Click a status to make a product Available or Disabled — Disabled products do not show in the shop. Use Edit to open the full edit form.</p>
           </div>
         )}
 
@@ -1288,7 +1548,7 @@ export default function Admin({ onBack }) {
             {themeMsg && <p className="fi-admin-msg">{themeMsg}</p>}
             <p className="fi-note">No side bar — click the announcement bar, the header (menu, logo or its background), a headline, a trust item, an image, a heading or the coloured background in the preview below, and its settings open right there. Hover any gap between sections and press <strong>✦ Add with AI</strong> to add a section, a banner or a product in plain words — or click any element and press <strong>✦ Edit with AI</strong> in its panel to change it. Press Save Theme to make it live on the real shop. Theme is saved in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. Images: upload a photo or paste a link. The AI cannot generate images.</p>
             <div className="fi-theme-full" onClick={e => e.stopPropagation()}>
-              <ThemePreview theme={themeForm} products={products} editable selected={editPop ? editPop.key : ''} onPick={pickTheme} onAiAdd={openAiAdd} onPickSection={pickSection} selectedSectionId={editPop && editPop.key.startsWith('section:') ? editPop.key.slice(8) : ''} />
+              <ThemePreview theme={themeForm} products={products} editable selected={editPop ? editPop.key : ''} onPick={pickTheme} onAiAdd={openAiAdd} onPickSection={pickSection} selectedSectionId={editPop && editPop.key.startsWith('section:') ? editPop.key.slice(8) : ''} onDeleteSection={deleteAiSection} onRemoveProduct={hideProductInSection} onRemoveBest={hideBestProduct} />
             </div>
             {editPop && (
               <div className="fi-edit-pop" style={{ left: editPop.x, top: editPop.y }} onClick={e => e.stopPropagation()} role="dialog" aria-label={editPopTitle(editPop.key)}>
@@ -1337,7 +1597,7 @@ export default function Admin({ onBack }) {
         {tab === 'menu' && (
           <div>
             <h2>Shop menu</h2>
-            <p>These links show in the shop header, the mobile menu and the footer. Change a label or link, move an item up or down, remove one, or add a new one — then press Save Menu.</p>
+            <p>These links show in the shop header, the mobile menu and the footer. Change a label or link, then press Save Menu. Removing, adding, moving or resetting a link saves it right away.</p>
             <datalist id="fi-menu-links">
               <option value="#top" /><option value="#shop" /><option value="#collection" /><option value="#about" /><option value="#verify" />
             </datalist>
@@ -1356,7 +1616,7 @@ export default function Admin({ onBack }) {
               <button type="button" onClick={resetMenu}>Reset to default menu</button>
             </p>
             {themeMsg && <p className="fi-admin-msg">{themeMsg}</p>}
-            <p className="fi-note">Links must point to a part of the shop that already exists: #top (home), #shop (the collection), #collection (best sellers), #about, #verify (product verification). The menu is saved with the theme in server/data/theme.json on the Render free disk — it can reset if Render restarts or redeploys. You can also edit a menu label by clicking the menu in the Theme tab preview.</p>
+            <p className="fi-note">Links must point to a part of the shop that already exists: #top (home), #shop (the collection), #collection (best sellers), #about, #verify (product verification). The menu is saved with the theme — on the Render free disk it can reset if Render restarts or redeploys (once MongoDB is connected it survives restarts). You can also edit a menu label by clicking the menu in the Theme tab preview.</p>
           </div>
         )}
 

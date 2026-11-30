@@ -35,6 +35,7 @@ const DEFAULT_THEME = {
   heroHeadingSize: 'normal',
   heroHeadingColor: '',
   customSections: [],
+  hiddenBestIds: [],
   menu: [
     { label: 'Home', href: '#top' },
     { label: 'Shop', href: '#shop' },
@@ -61,7 +62,11 @@ function mergeTheme(data) {
     heroHeadingSize: d.heroHeadingSize === 'large' ? 'large' : 'normal',
     heroHeadingColor: typeof d.heroHeadingColor === 'string' ? d.heroHeadingColor : '',
     customSections: normalizeSections(d.customSections),
-    menu: menuList.length ? menuList : DEFAULT_THEME.menu,
+    // A saved menu is respected even when it is empty — falling back
+    // to the defaults here used to resurrect menu items the owner had
+    // removed. Only a missing/non-array menu gets the defaults.
+    menu: Array.isArray(d.menu) ? menuList : DEFAULT_THEME.menu,
+    hiddenBestIds: Array.isArray(d.hiddenBestIds) ? d.hiddenBestIds.filter(id => typeof id === 'number') : [],
   };
 }
 
@@ -101,7 +106,7 @@ export default function App() {
   const [contactSending, setContactSending] = useState(false);
   const [contactDone, setContactDone] = useState(false);
   const [contactErr, setContactErr] = useState('');
-  const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '', city: '', notes: '' });
+  const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '', city: '', postalCode: '', notes: '' });
   const [coErr, setCoErr] = useState('');
   const [coPlacing, setCoPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
@@ -221,8 +226,8 @@ export default function App() {
   const placeOrder = async (e) => {
     e.preventDefault();
     setCoErr('');
-    if (!customer.name.trim() || !customer.phone.trim() || !customer.address.trim()) {
-      setCoErr('Please fill in your name, phone and delivery address.');
+    if (!customer.name.trim() || !customer.phone.trim() || !customer.address.trim() || !customer.postalCode.trim()) {
+      setCoErr('Please fill in your name, phone, delivery address and postal code.');
       return;
     }
     if (customer.email && !customer.email.includes('@')) { setCoErr('Please enter a valid email address.'); return; }
@@ -360,7 +365,7 @@ export default function App() {
 
       {!detail && checkoutPage && (
         <section className="fi-checkout-page">
-          {!placedOrder && (<><p className="fi-eyebrow">FRAGRANCES IN</p><h1>Checkout</h1></>)}
+          {!placedOrder && (<><p className="fi-eyebrow">FRAGRANCES IN</p><h1>Checkout</h1><p className="fi-co-sub">Step 1 — your order &nbsp;·&nbsp; Step 2 — your details &nbsp;·&nbsp; Step 3 — confirmation. No payment is taken online.</p></>)}
           {placedOrder ? (
             <div className="fi-co-card fi-co-confirm">
               <span className="fi-mark fi-co-mark">FI</span>
@@ -370,6 +375,7 @@ export default function App() {
               <p>Your order is confirmed. Thank you for shopping with us — we will prepare your fragrances with care.</p>
               <p className="fi-co-orderno">Order number <strong>#{placedOrder.id}</strong></p>
               <p>Total: <strong>${placedOrder.total}</strong> — pay on delivery when your order arrives.</p>
+              <p className="fi-co-deliver"><strong>Delivering to:</strong><br />{placedOrder.customer?.name} — {placedOrder.customer?.address}{placedOrder.customer?.city ? `, ${placedOrder.customer.city}` : ''}{placedOrder.customer?.postalCode ? ` ${placedOrder.customer.postalCode}` : ''}</p>
               <p>{placedOrder.emailPending ? 'Your order confirmation email is on its way.' : placedOrder.emailSent ? 'A confirmation email has been sent to the shop.' : 'The shop will confirm your order shortly.'}</p>
               <div className="fi-co-actions">
                 <a className="fi-cta" href="#shop">Continue shopping →</a>
@@ -395,6 +401,7 @@ export default function App() {
                     <strong>${i.price * i.qty}</strong>
                   </div>
                 ))}
+                <div className="fi-co-line"><span>Subtotal</span><strong>${total}</strong></div>
                 <div className="fi-co-line"><span>Delivery</span><span>Free on orders over $50</span></div>
                 <div className="fi-co-total"><span>Total</span><strong>${total}</strong></div>
                 <p className="fi-note">Free delivery on orders over $50. For smaller orders the shop confirms any delivery charge when your order is placed.</p>
@@ -402,11 +409,14 @@ export default function App() {
               </div>
               <form className="fi-co-card fi-co-form" onSubmit={placeOrder}>
                 <h2>Your details</h2>
+                <h3 className="fi-co-sec">Contact</h3>
                 <input placeholder="Full name *" value={customer.name} onChange={e => setCustomer({ ...customer, name: e.target.value })} aria-label="Full name" />
                 <input type="email" placeholder="Email address" value={customer.email} onChange={e => setCustomer({ ...customer, email: e.target.value })} aria-label="Email address" />
                 <input type="tel" placeholder="Phone *" value={customer.phone} onChange={e => setCustomer({ ...customer, phone: e.target.value })} aria-label="Phone" />
+                <h3 className="fi-co-sec">Shipping address</h3>
                 <input placeholder="Delivery address *" value={customer.address} onChange={e => setCustomer({ ...customer, address: e.target.value })} aria-label="Delivery address" />
                 <input placeholder="City" value={customer.city} onChange={e => setCustomer({ ...customer, city: e.target.value })} aria-label="City" />
+                <input placeholder="Postal code *" value={customer.postalCode} onChange={e => setCustomer({ ...customer, postalCode: e.target.value })} aria-label="Postal code" />
                 <textarea placeholder="Order notes (optional)" rows="3" value={customer.notes} onChange={e => setCustomer({ ...customer, notes: e.target.value })} aria-label="Order notes" />
                 <div className="fi-co-pay">
                   <strong>Payment — Cash on Delivery</strong>
@@ -414,6 +424,7 @@ export default function App() {
                 </div>
                 {coErr && <p className="fi-admin-err">{coErr}</p>}
                 <button type="submit" className="fi-checkout" disabled={coPlacing}>{coPlacing ? 'Placing your order…' : `Place order — $${total}`}</button>
+                <p className="fi-co-trust">Free delivery over $50 · 14-day easy returns · 100% authentic</p>
               </form>
             </div>
           )}
@@ -458,7 +469,7 @@ export default function App() {
       <section id="collection" className="fi-best">
         <h2>{theme.bestHeading}</h2>
         <div className="fi-grid fi-best-grid">
-          {visible.slice(0, 4).map(p => (
+          {visible.filter(p => !(theme.hiddenBestIds || []).includes(p.id)).slice(0, 4).map(p => (
             <article key={p.id} className="fi-card" onClick={() => openProduct(p)}>
               {p.image ? (
                 <div className="fi-photo"><img src={p.image.startsWith('http') ? p.image : `https://fragrancesin.onrender.com${p.image}`} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>

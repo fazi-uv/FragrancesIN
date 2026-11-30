@@ -116,9 +116,13 @@
 .fi-adm-brand { display: flex; align-items: center; gap: 10px; padding: 0 20px 20px; border-bottom: 1px solid #2a2a2a; letter-spacing: .22em; font-size: 13px; font-weight: bold; }
 .fi-adm-brand .fi-mark { border-color: #c9a86a; color: #c9a86a; margin-right: 0; }
 .fi-adm-side nav { display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; flex: 1; }
-.fi-adm-side nav button { background: none; border: 0; color: #cfc8bd; text-align: left; padding: 11px 14px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+.fi-adm-side nav button { background: none; border: 0; color: #cfc8bd; text-align: left; padding: 11px 14px; border-radius: 8px; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .fi-adm-side nav button:hover { background: #1e1e1e; color: #fff; }
 .fi-adm-side nav button.active { background: #c9a86a; color: #111; font-weight: bold; }
+/* New-orders count badge on the Orders nav item — only rendered when
+   there are Pending orders, and the number comes from the real orders
+   list, so it is never a stale or invented count. */
+.fi-nav-badge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #8c2f39; color: #f6efe6; font-size: 12px; font-weight: bold; }
 .fi-adm-side-foot { padding: 12px; border-top: 1px solid #2a2a2a; display: grid; gap: 4px; }
 .fi-adm-side-foot button { background: none; border: 0; color: #cfc8bd; text-align: left; padding: 8px 14px; font-size: 14px; cursor: pointer; }
 .fi-adm-side-foot button:hover { color: #fff; }
@@ -147,6 +151,17 @@
 .fi-adm-status.off .fi-adm-dot { background: #d33; }
 .fi-adm-status.off { color: #a00; }
 .fi-adm-stock-low { color: #d33; font-weight: bold; }
+.fi-adm-name-click { cursor: pointer; }
+.fi-adm-cell-edit { cursor: pointer; border-bottom: 1px dashed #c9a86a; }
+.fi-adm-inline { width: 84px; padding: 6px 8px; border: 1px solid #c9a86a; border-radius: 6px; font-size: 14px; font-family: inherit; }
+.fi-adm-detail-row td { background: #faf6ef; }
+.fi-adm-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; padding: 8px 0 4px; }
+.fi-adm-detail-head { display: flex; align-items: center; gap: 10px; grid-column: 1 / -1; }
+.fi-adm-detail label { display: grid; gap: 4px; font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .06em; }
+.fi-adm-detail input, .fi-adm-detail select, .fi-adm-detail textarea { padding: 9px 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff; color: #111; text-transform: none; letter-spacing: 0; }
+.fi-adm-detail .fi-adm-detail-wide { grid-column: 1 / -1; }
+.fi-adm-detail-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; grid-column: 1 / -1; }
+.fi-adm-detail-actions button { background: #111; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; font-size: 14px; text-decoration: none; }
 .fi-adm-lock { max-width: 480px; margin: 0 auto; padding: 32px 20px 60px; }
 .fi-adm-lock-card { background: #111; color: #f5f0e6; border-radius: 16px; padding: 32px 28px; margin-top: 24px; text-align: center; }
 .fi-adm-lock-card .fi-mark { border-color: #c9a86a; color: #c9a86a; margin: 0 0 12px; width: 52px; height: 52px; font-size: 20px; }
@@ -185,6 +200,8 @@
 .fi-ord-badge.shipped { background: #e8eefc; color: #2f4fa3; }
 .fi-ord-badge.delivered { background: #e6f4ec; color: #1e7a46; }
 .fi-ord-badge.cancelled { background: #fdeaea; color: #a02020; }
+/* "New" tag on Pending order cards, so new orders stand out in the list. */
+.fi-ord-new { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #8c2f39; color: #f6efe6; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; }
 .fi-ord-actions { display: grid; gap: 8px; }
 .fi-ord-actions select { padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; background: #fff; }
 .fi-ord-actions button { padding: 8px 12px; border: 0; border-radius: 8px; background: #3a0f14; color: #fff; cursor: pointer; font-size: 14px; }
@@ -353,6 +370,14 @@
 .fi-ai-zone:hover { background: #f3eefc; }
 .fi-ai-add-btn { opacity: 0; border: 1px dashed #7c3aed; background: #fff; color: #6d28d9; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 600; letter-spacing: .04em; cursor: pointer; transition: opacity .15s; }
 .fi-ai-zone:hover .fi-ai-add-btn, .fi-ai-add-btn:focus-visible { opacity: 1; }
+/* Delete button on AI sections (Theme editor only) and the × on
+   product cards in the editor preview — removals, not product deletes. */
+.fi-ai-section { position: relative; }
+.fi-ai-delete-btn { position: absolute; top: 8px; right: 8px; z-index: 5; border: 1px solid #e5b4b4; background: #fff; color: #b91c1c; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.fi-ai-delete-btn:hover { background: #fef2f2; }
+.fi-card { position: relative; }
+.fi-card-remove { position: absolute; top: 8px; right: 8px; z-index: 5; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #e5ddd0; background: #fff; color: #b91c1c; font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.fi-card-remove:hover { background: #fef2f2; }
 .fi-ai-edit-btn { width: 100%; border: 1px solid #7c3aed; background: #f3eefc; color: #6d28d9; border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .fi-ai-pop { width: 340px; }
 .fi-ai-pop textarea { width: 100%; font-size: 14px; }
@@ -408,6 +433,10 @@
 .fi-co-form .fi-checkout { margin-top: 4px; }
 .fi-co-pay { background: var(--fi-cream, #f6efe6); border-radius: 10px; padding: 14px; font-size: 14px; line-height: 1.5; }
 .fi-co-pay p { margin: 6px 0 0; color: #555; }
+.fi-co-sec { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--fi-primary, #3a0f14); margin: 6px 0 2px; }
+.fi-co-sub { color: #666; margin: 4px 0 0; }
+.fi-co-trust { font-size: 13px; color: #666; text-align: center; margin: 10px 0 0; }
+.fi-co-deliver { background: var(--fi-cream, #f6efe6); border-radius: 10px; padding: 12px 16px; display: inline-block; text-align: left; }
 .fi-co-confirm { text-align: center; padding: 40px 22px; margin-top: 24px; }
 .fi-co-confirm h2 { font-size: 24px; text-transform: none; letter-spacing: 0; font-family: Georgia, serif; font-weight: normal; }
 .fi-co-confirm h1 { font-size: 36px; font-family: Georgia, 'Times New Roman', serif; font-weight: normal; color: var(--fi-primary, #3a0f14); margin: 10px 0; }
