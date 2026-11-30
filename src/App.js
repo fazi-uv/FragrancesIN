@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { products as localProducts } from './data/products';
 import Admin from './Admin';
 import { normalizeSections, CustomSectionsAt } from './CustomSections';
@@ -41,7 +41,6 @@ const DEFAULT_THEME = {
     { label: 'Shop', href: '#shop' },
     { label: 'Collection', href: '#collection' },
     { label: 'About', href: '#about' },
-    { label: 'Verify Product', href: '#verify' },
     { label: 'Contact Us', href: '#contact' },
   ],
 };
@@ -93,6 +92,15 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [filter, setFilter] = useState('All');
   const [menuOpen, setMenuOpen] = useState(false);
+  // Liquid Glass hero: the id of the fragrance featured in the glass
+  // bubble (null = first visible product). Tapping a satellite bubble
+  // below the hero sets this; the bubble always falls back to the
+  // first visible product.
+  const [featuredId, setFeaturedId] = useState(null);
+  const headerRef = useRef(null);
+  const navRef = useRef(null);
+  const logoRef = useRef(null);
+  const [navCollapsed, setNavCollapsed] = useState(false);
   const [admin, setAdmin] = useState((window.location.hash === '#admin' || window.location.hash.startsWith('#admin?')));
   const [detailId, setDetailId] = useState(() => {
     const m = window.location.hash.match(/^#product-(\d+)$/);
@@ -112,7 +120,22 @@ export default function App() {
   const [placedOrder, setPlacedOrder] = useState(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [verifyResult, setVerifyResult] = useState(null);
-  const [theme, setTheme] = useState(DEFAULT_THEME);
+  // The saved theme is cached in localStorage so the header menu stays
+  // stable: without this, a slow or failed theme fetch left the default
+  // menu on screen while the saved menu applied only after the fetch —
+  // so a menu item flickered in and out between loads. The cache always
+  // holds the last saved theme; a failed fetch keeps it instead of
+  // falling back to the defaults.
+  const [theme, setTheme] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem('fi-theme');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return mergeTheme(parsed);
+      }
+    } catch {}
+    return DEFAULT_THEME;
+  });
   const [subEmail, setSubEmail] = useState('');
   const [subMsg, setSubMsg] = useState('');
 
@@ -136,9 +159,42 @@ export default function App() {
   useEffect(() => {
     fetch(`${API_URL}/api/theme`)
       .then(r => { if (!r.ok) throw new Error('Theme error'); return r.json(); })
-      .then(data => setTheme(mergeTheme(data)))
-      .catch(() => { /* keep the default luxury theme */ });
+      .then(data => {
+        setTheme(mergeTheme(data));
+        try { window.localStorage.setItem('fi-theme', JSON.stringify(data)); } catch {}
+      })
+      .catch(() => { /* keep the cached/default theme — the menu stays stable */ });
   }, []);
+
+  // Greedy header: the inline menu only shows when it fits beside the
+  // centred logo with breathing room. Otherwise the header collapses to
+  // the hamburger + centred logo pattern (bag inside the menu), so menu
+  // items can never wrap or crowd the logo at any width or menu length.
+  useEffect(() => {
+    const check = () => {
+      const header = headerRef.current;
+      const nav = navRef.current;
+      const logo = logoRef.current;
+      if (!header || !nav || !logo) return;
+      if (getComputedStyle(nav).display === 'none') { setNavCollapsed(false); return; }
+      const headerLeft = header.getBoundingClientRect().left;
+      const logoLeft = logo.getBoundingClientRect().left - headerLeft;
+      const available = logoLeft - 28 - 24; // left padding + breathing room
+      // scrollWidth is useless here: the nav stretches to fill the header,
+      // so scrollWidth is the stretched width, not the menu's own width.
+      // Measure the menu's real width from its last item's right edge.
+      const navLeft = nav.getBoundingClientRect().left;
+      const last = nav.lastElementChild;
+      const contentWidth = last
+        ? last.getBoundingClientRect().right - navLeft
+        : nav.scrollWidth;
+      setNavCollapsed(contentWidth > available);
+    };
+    check();
+    window.addEventListener('resize', check);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(check).catch(() => {});
+    return () => window.removeEventListener('resize', check);
+  }, [theme.menu]);
 
   useEffect(() => {
     fetch(`${API_URL}/api/products`)
@@ -196,6 +252,7 @@ export default function App() {
   };
 
   const visible = products.filter(p => p.status !== 'Disabled');
+  const featured = visible.find(p => p.id === featuredId) || visible[0] || null;
   // The shop filter is by collection now (set in admin): a product
   // shows under its collection, and under "All" either way.
   const shown = filter === 'All' ? visible : visible.filter(p => (p.collection || '') === filter);
@@ -251,11 +308,11 @@ export default function App() {
 
   return (
     <div className="fi" id="top" style={{ '--fi-primary': theme.colors.primary, '--fi-cream': theme.colors.cream, '--fi-gold': theme.colors.gold, '--fi-button': theme.colors.button }}>
-      <div className="fi-topbar"><span>{theme.topbarText}</span><span className="fi-topbar-right"><a href="#shop">Search</a><a href="#admin">Account</a><button type="button" onClick={() => setCartOpen(true)}>Cart ({count})</button></span></div>
-      <header className="fi-header" style={{ background: theme.headerBg }}>
+      <div className="fi-topbar"><span>{theme.topbarText}</span><span className="fi-topbar-right"><a href="#shop">Search</a><a href="#admin">Account</a></span></div>
+      <header ref={headerRef} className={`fi-header${navCollapsed ? ' fi-nav-collapsed' : ''}`} style={{ '--fi-header-bg': theme.headerBg }}>
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
-        <nav className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
-        <div className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}</span></div>
+        <nav ref={navRef} className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
+        <div ref={logoRef} className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}</span></div>
         <button className="fi-cart-btn" onClick={() => setCartOpen(!cartOpen)} aria-label="Your bag">
           <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
           <span className="fi-cart-text">Bag ({count}) — ${total}</span>
@@ -440,18 +497,37 @@ export default function App() {
           <p className="fi-sub">{theme.heroSubtext}</p>
           <a className="fi-cta" href="#shop">{theme.heroButtonText}</a>
         </div>
-        <div className="fi-hero-visual" aria-hidden="true">
-          {theme.heroImage ? (
-            <img className="fi-hero-img" src={shopImgSrc(theme.heroImage)} alt="" />
-          ) : (
-            <>
-              <span className="fi-hero-flower">&#10047;</span>
-              <div className="fi-hero-bottle" style={{ background: visible[0] ? visible[0].shade : '#111111' }}>
+        <div className="fi-hero-visual">
+          <div className="fi-hero-bubble">
+            {theme.heroImage ? (
+              <img className="fi-hero-bubble-img" src={shopImgSrc(theme.heroImage)} alt="" />
+            ) : featured && featured.image ? (
+              <img className="fi-hero-bubble-img" src={featured.image.startsWith('http') ? featured.image : `${API_URL}${featured.image}`} alt={featured.name} />
+            ) : (
+              <div className="fi-hero-bottle" style={{ background: featured ? featured.shade : '#111111' }}>
                 <span className="fi-hero-cap" />
                 <span className="fi-hero-label"><strong>FI</strong>FRAGRANCES IN</span>
               </div>
-              <span className="fi-hero-flower fi-hero-flower-2">&#10047;</span>
-            </>
+            )}
+            <span className="fi-hero-bubble-dot fi-hero-bubble-dot-1" aria-hidden="true" />
+            <span className="fi-hero-bubble-dot fi-hero-bubble-dot-2" aria-hidden="true" />
+            {featured && <span className="fi-hero-chip">{featured.name} · ${featured.price}</span>}
+          </div>
+          {visible.length > 1 && (
+            <div className="fi-hero-sats" role="group" aria-label="Choose a fragrance to feature">
+              {visible.filter(p => !featured || p.id !== featured.id).slice(0, 4).map(p => (
+                <button key={p.id} type="button" className="fi-hero-sat" onClick={() => setFeaturedId(p.id)} aria-label={`Feature ${p.name}`} title={p.name}>
+                  {p.image ? (
+                    <img src={p.image.startsWith('http') ? p.image : `${API_URL}${p.image}`} alt="" />
+                  ) : (
+                    <span style={{ background: p.shade }}>FI</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          {featured && (
+            <button type="button" className="fi-hero-add" onClick={() => add(featured)}>Add to bag — ${featured.price}</button>
           )}
         </div>
       </section>

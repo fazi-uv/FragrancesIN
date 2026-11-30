@@ -1,9 +1,9 @@
 .fi { background: #faf7f2; color: #111; min-height: 100vh; }
-.fi-header { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid #e8e0d5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 14px 28px; }
-.fi-nav { display: flex; gap: 22px; grid-column: 1; } .fi-nav a { color: #111; text-decoration: none; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
-.fi-logo { text-align: center; grid-column: 2; justify-self: center; white-space: nowrap; } .fi-mark { display: inline-flex; width: 38px; height: 38px; border: 1.5px solid #111; border-radius: 50%; align-items: center; justify-content: center; font-weight: bold; margin-right: 10px; }
+.fi-header { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid #e8e0d5; display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; }
+.fi-nav { display: flex; gap: 18px; align-items: center; flex: 1 1 auto; min-width: 0; } .fi-nav a { color: #111; text-decoration: none; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; flex: none; }
+.fi-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; } .fi-mark { display: inline-flex; width: 38px; height: 38px; border: 1.5px solid #111; border-radius: 50%; align-items: center; justify-content: center; font-weight: bold; margin-right: 10px; }
 .fi-name { letter-spacing: .28em; font-size: 15px; font-weight: bold; }
-.fi-cart-btn { grid-column: 3; justify-self: end; background: #111; color: #fff; border: 0; border-radius: 999px; padding: 10px 18px; }
+.fi-cart-btn { flex: none; background: #111; color: #fff; border: 0; border-radius: 999px; padding: 10px 18px; }
 .fi-hero { text-align: center; padding: 72px 20px 56px; background: #111; color: #f5efe6; }
 .fi-eyebrow { letter-spacing: .3em; font-size: 12px; color: var(--fi-gold, #c9a86a); }
 .fi-hero h1 { font-size: 56px; line-height: 1.05; margin: 16px 0; font-weight: normal; }
@@ -44,7 +44,7 @@
 .fi-row button:hover, .fi-cta:hover { transform: translateY(-2px); }
 .fi-cart { animation: fiSlideIn .3s ease both; }
 @media (prefers-reduced-motion: reduce) { .fi-hero *, .fi-card, .fi-cart { animation: none; transition: none; } }
-@media (max-width: 640px) { .fi-hero h1 { font-size: 38px; } .fi-header { padding: 12px 14px; grid-template-columns: 1fr auto 1fr; } .fi-nav { display: none; } .fi-logo { grid-column: 2; justify-self: center; } .fi-cart-btn { grid-column: 3; justify-self: end; padding: 8px 12px; font-size: 13px; } .fi-mark { width: 32px; height: 32px; margin-right: 6px; } .fi-name { font-size: 12px; letter-spacing: .18em; } }
+@media (max-width: 640px) { .fi-hero h1 { font-size: 38px; } .fi-header { padding: 12px 14px; } .fi-nav { display: none; } .fi-cart-btn { padding: 8px 12px; font-size: 13px; } .fi-mark { width: 32px; height: 32px; margin-right: 6px; } .fi-name { font-size: 12px; letter-spacing: .18em; } }
 
 /* Admin panel */
 .fi-admin { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; font-family: inherit; }
@@ -77,23 +77,35 @@
 .fi-photo em { position: absolute; top: 10px; right: 10px; background: #111; color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 20px; }
 
 /* Mobile header: hamburger (three lines) + centred logo + cart icon */
-.fi-menu-btn { display: none; grid-column: 1; justify-self: start; background: none; border: 0; cursor: pointer; padding: 8px; }
+.fi-menu-btn { display: none; flex: none; background: none; border: 0; cursor: pointer; padding: 8px; }
 .fi-menu-btn span { display: block; width: 22px; height: 2px; background: #111; margin: 5px 0; }
 .fi-cart-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; }
 .fi-cart-icon { flex: none; }
 .fi-cart-count { position: absolute; top: -7px; right: -7px; background: #c9a86a; color: #111; font-size: 11px; font-weight: bold; min-width: 18px; height: 18px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
-.fi-mobile-menu { display: none; }
+/* The slide-down menu (hamburger): its layout lives here so it looks the
+   same whether it opens from the ≤640px rules or from a collapsed header. */
+.fi-mobile-menu { display: none; flex-direction: column; gap: 4px; background: #fff; border-bottom: 1px solid #e8e0d5; padding: 10px 18px 16px; position: sticky; top: 57px; z-index: 9; }
+.fi-mobile-menu a, .fi-mobile-menu button { text-align: left; background: none; border: 0; font-size: 15px; padding: 8px 0; color: #111; text-decoration: none; cursor: pointer; }
+.fi-mobile-menu p { margin: 10px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #888; }
+.fi-mobile-bag { font-weight: bold !important; border-top: 1px solid #eee !important; margin-top: 8px; padding-top: 14px !important; }
+/* Greedy header: when the inline menu cannot fit beside the centred
+   logo with breathing room, JS adds .fi-nav-collapsed to the header and
+   it falls back to the hamburger + centred logo pattern (bag inside the
+   menu) — the same pattern as the ≤640px rules below. The nav stays in
+   the DOM (hidden, not display:none) so its width stays measurable. */
+.fi-header.fi-nav-collapsed .fi-nav { position: absolute; visibility: hidden; pointer-events: none; }
+.fi-header.fi-nav-collapsed .fi-menu-btn { display: block; }
+.fi-header.fi-nav-collapsed .fi-cart-btn { display: none; }
 @media (max-width: 640px) {
   .fi-menu-btn { display: block; }
   /* Mobile header: only the logo in front + the three-line menu.
      Bag is hidden here — it lives inside the menu, with its cart icon. */
   .fi-cart-btn { display: none; }
   .fi-cart-text { display: none; }
-  .fi-mobile-menu { display: flex; flex-direction: column; gap: 4px; background: #fff; border-bottom: 1px solid #e8e0d5; padding: 10px 18px 16px; position: sticky; top: 57px; z-index: 9; }
-  .fi-mobile-menu a, .fi-mobile-menu button { text-align: left; background: none; border: 0; font-size: 15px; padding: 8px 0; color: #111; text-decoration: none; cursor: pointer; }
-  .fi-mobile-menu p { margin: 10px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #888; }
-  .fi-mobile-bag { font-weight: bold !important; border-top: 1px solid #eee !important; margin-top: 8px; padding-top: 14px !important; }
+  .fi-mobile-menu { display: flex; }
 }
+/* A collapsed header (any width) opens the same slide-down menu. */
+.fi-header.fi-nav-collapsed + .fi-mobile-menu { display: flex; }
 
 /* Product detail page */
 .fi-detail { max-width: 960px; margin: 0 auto; padding: 32px 20px 60px; }
@@ -482,3 +494,391 @@
 .fi-collection-card h3 { margin: 14px 0 4px; font-size: 17px; }
 .fi-collection-card p { margin: 0; color: #666; font-size: 13px; }
 .fi-collection-count { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: bold; color: var(--fi-primary, #3a0f14); }
+
+/* ============================================================
+   LIQUID GLASS — storefront redesign (approved by the owner,
+   30 Nov 2026). Frosted glass panels over a dark maroon-black
+   backdrop with gold glows, keeping the luxury dark/gold brand.
+   Light frosted panels keep the existing dark text readable, so
+   no copy or colours had to be re-thought per section. The admin
+   panel (.fi-adm) is untouched; the Theme editor live preview
+   (.fi-theme-live) gets the same dark backdrop so it stays WYSIWYG.
+   Blur is kept modest and reduced further on phones.
+   ============================================================ */
+
+/* Dark backdrop with soft gold glows, fixed while panels scroll —
+   the O2/Moonish reference look. Not applied to the Theme editor
+   preview, which gets its own static dark gradient below. */
+.fi:not(.fi-theme-live) {
+  background:
+    radial-gradient(900px 520px at 12% -5%, rgba(201,168,106,.30), transparent 60%),
+    radial-gradient(760px 520px at 92% 8%, rgba(122,31,43,.38), transparent 62%),
+    radial-gradient(820px 620px at 50% 112%, rgba(58,15,20,.5), transparent 65%),
+    linear-gradient(180deg, #200d12 0%, #170a0e 46%, #100708 100%);
+  background-attachment: fixed;
+}
+
+/* Slim dark-glass announcement strip — scrolls away, the pill nav stays. */
+.fi-topbar {
+  background: rgba(20,9,11,.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+
+/* Floating glass pill nav — replaces the old two-bar white header.
+   The header background from the Theme editor tints the glass
+   (mixed toward white so dark saved colours stay readable); the
+   greedy-collapse behaviour from the header fix is untouched. */
+.fi-header {
+  position: sticky;
+  top: 12px;
+  z-index: 10;
+  margin: 14px 18px 0;
+  border-radius: 999px;
+  padding: 10px 22px;
+  background: rgba(255,255,255,.66);
+  background: color-mix(in srgb, var(--fi-header-bg, #ffffff) 55%, rgba(255,255,255,.45));
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid rgba(255,255,255,.7);
+  box-shadow: 0 12px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.8);
+}
+
+/* Slide-down menu (hamburger / collapsed header) — frosted glass. */
+.fi-mobile-menu {
+  top: 80px;
+  margin: 0 18px;
+  background: rgba(255,255,255,.8);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 0 0 20px 20px;
+  box-shadow: 0 18px 40px rgba(0,0,0,.3);
+}
+
+/* ---- Hero: big frosted glass panel ---- */
+.fi-hero-new {
+  margin: 26px 20px 0;
+  border-radius: 28px;
+  padding: 56px 48px;
+  background: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,255,255,.55));
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid rgba(255,255,255,.7);
+  box-shadow: 0 24px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.85);
+}
+.fi-hero-new .fi-hero-copy h1 { color: #2a0d12; }
+.fi-hero-new .fi-hero-copy h1 em { color: #7a1f2b; }
+.fi-hero-new .fi-sub { color: #54433b; }
+.fi-hero-new .fi-eyebrow { color: #8a6d1f; }
+.fi-hero-new .fi-cta { background: var(--fi-primary, #3a0f14); color: var(--fi-cream, #f6efe6); }
+
+/* Hero visual: the featured fragrance floats in a glass bubble,
+   with smaller satellite bubbles and a price-tag chip (O2 reference).
+   The old striped-gold backdrop is gone; the bubble is the visual. */
+.fi-hero-visual {
+  background: transparent;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 420px;
+  border-radius: 0;
+}
+.fi-hero-visual::before { content: none; }
+@keyframes fiFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.fi-hero-bubble {
+  position: relative;
+  width: min(320px, 74vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.95), rgba(255,255,255,.35) 38%, rgba(255,255,255,.08) 62%, rgba(255,255,255,.22) 100%);
+  border: 1px solid rgba(255,255,255,.8);
+  box-shadow: inset 0 0 44px rgba(255,255,255,.4), inset -20px -26px 56px rgba(201,168,106,.28), 0 28px 60px rgba(0,0,0,.35);
+  -webkit-backdrop-filter: blur(6px) saturate(1.4);
+  backdrop-filter: blur(6px) saturate(1.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fiFloat 6s ease-in-out infinite;
+}
+/* Gloss highlight on the sphere. */
+.fi-hero-bubble::before {
+  content: "";
+  position: absolute;
+  top: 8%;
+  left: 13%;
+  width: 36%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255,255,255,.95), rgba(255,255,255,0) 70%);
+  transform: rotate(-16deg);
+  pointer-events: none;
+}
+/* Small decorative satellite bubbles floating around the sphere. */
+.fi-hero-bubble-dot {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.9), rgba(255,255,255,.15) 60%, rgba(255,255,255,.3));
+  border: 1px solid rgba(255,255,255,.7);
+  box-shadow: inset 0 0 12px rgba(255,255,255,.5), 0 8px 20px rgba(0,0,0,.25);
+}
+.fi-hero-bubble-dot-1 { width: 54px; height: 54px; top: 4%; right: -14px; }
+.fi-hero-bubble-dot-2 { width: 34px; height: 34px; bottom: 8%; left: -12px; }
+/* Product photo inside the bubble (real image, or the shade bottle). */
+.fi-hero-bubble-img {
+  width: 62%;
+  max-height: 74%;
+  object-fit: cover;
+  border-radius: 16px;
+  box-shadow: 0 18px 40px rgba(0,0,0,.4);
+  position: relative;
+  z-index: 1;
+}
+.fi-hero-bubble .fi-hero-bottle { position: relative; z-index: 1; }
+/* Price-tag chip on the bubble, O2 style. */
+.fi-hero-chip {
+  position: absolute;
+  right: -8px;
+  bottom: 16px;
+  z-index: 3;
+  background: rgba(22,10,12,.78);
+  color: #f6efe6;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: .02em;
+  box-shadow: 0 8px 20px rgba(0,0,0,.3);
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Clickable satellite bubbles — tap to feature that fragrance. */
+.fi-hero-sats { display: flex; gap: 12px; justify-content: center; }
+.fi-hero-sat {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,.75);
+  cursor: pointer;
+  background: rgba(255,255,255,.35);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 18px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.7);
+  transition: transform .2s ease, box-shadow .2s ease;
+  overflow: hidden;
+}
+.fi-hero-sat:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.7); }
+.fi-hero-sat img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fi-hero-sat span { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 13px; letter-spacing: .05em; }
+.fi-hero-add {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  background: var(--fi-primary, #3a0f14);
+  color: var(--fi-cream, #f6efe6);
+  box-shadow: 0 10px 24px rgba(0,0,0,.3);
+  transition: transform .2s ease;
+}
+.fi-hero-add:hover { transform: translateY(-2px); }
+
+/* ---- Trust strip: frosted chips on the dark backdrop ---- */
+.fi-trust { background: transparent; }
+.fi-trust div {
+  background: linear-gradient(160deg, rgba(255,255,255,.66), rgba(255,255,255,.42));
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.6);
+  border-radius: 16px;
+  padding: 16px 10px;
+}
+.fi-trust div:last-child { border: 1px solid rgba(255,255,255,.6); }
+
+/* ---- Headings and text that sit directly on the dark backdrop ---- */
+.fi-best h2, .fi-collections h2, .fi-shop h2 { color: #f6efe6; }
+.fi-collections .fi-sub, .fi-ai-sub { color: #d8cbb8; }
+.fi-empty { color: #cbbfae; }
+
+/* ---- Product cards and collection cards: frosted glass ---- */
+.fi-card {
+  background: linear-gradient(160deg, rgba(255,255,255,.8), rgba(255,255,255,.55));
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.7);
+  box-shadow: 0 14px 32px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.8);
+}
+.fi-card h3 { color: #1c0d10; }
+.fi-card p { color: #5a4a42; }
+.fi-row strong { color: #1c0d10; }
+.fi-collection-card {
+  background: linear-gradient(160deg, rgba(255,255,255,.8), rgba(255,255,255,.55));
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.7);
+  box-shadow: 0 14px 32px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.8);
+}
+
+/* ---- Filter pills (VirtualFit style) ---- */
+.fi-filters button {
+  background: rgba(255,255,255,.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,.65);
+  color: #1c0d10;
+}
+.fi-filters button.active { background: #2a0d12; color: #f6efe6; border-color: #c9a86a; }
+
+/* ---- Story: dark glass panels, tinted by the theme's primary colour ---- */
+.fi-story { gap: 20px; padding: 0 20px; max-width: 1100px; margin: 0 auto; }
+.fi-story-copy {
+  background: rgba(30,11,14,.55);
+  background: color-mix(in srgb, var(--fi-primary, #3a0f14) 55%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 24px;
+}
+.fi-story-visual { border-radius: 24px; border: 1px solid rgba(255,255,255,.25); }
+
+/* ---- Subscribe: frosted glass panel ---- */
+.fi-subscribe {
+  background: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,255,255,.55));
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 24px;
+  box-shadow: 0 20px 48px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.85);
+  margin: 36px auto;
+  padding: 40px 28px;
+}
+
+/* ---- Footer: dark glass, tinted by the theme's primary colour ---- */
+.fi-footer-new {
+  background: rgba(22,9,11,.6);
+  background: color-mix(in srgb, var(--fi-primary, #3a0f14) 62%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  border-top: 1px solid rgba(255,255,255,.14);
+}
+
+/* ---- Bag drawer: frosted glass ---- */
+.fi-cart {
+  background: linear-gradient(160deg, rgba(255,255,255,.92), rgba(255,255,255,.78));
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(255,255,255,.85);
+  box-shadow: 0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+/* ---- Product detail page: frosted glass panel ---- */
+.fi-detail {
+  background: linear-gradient(160deg, rgba(255,255,255,.85), rgba(255,255,255,.62));
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 24px;
+  box-shadow: 0 20px 48px rgba(0,0,0,.3);
+  margin: 26px auto;
+  padding: 28px 24px 48px;
+}
+
+/* ---- Verify / Contact pages: frosted glass panels ---- */
+.fi-verify {
+  background: linear-gradient(160deg, rgba(255,255,255,.85), rgba(255,255,255,.62));
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 24px;
+  box-shadow: 0 20px 48px rgba(0,0,0,.3);
+  margin: 26px auto;
+  padding: 44px 28px 52px;
+}
+.fi-verify h1 { color: #1c0d10; }
+.fi-verify > p { color: #5a4a42; }
+
+/* ---- Checkout page: heading on the dark backdrop, cards in glass ---- */
+.fi-checkout-page h1 { color: #f6efe6; }
+.fi-checkout-page > .fi-co-sub { color: #d8cbb8; }
+.fi-co-card {
+  background: linear-gradient(160deg, rgba(255,255,255,.88), rgba(255,255,255,.68));
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.75);
+  box-shadow: 0 18px 44px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.85);
+}
+
+/* ---- AI / custom sections: same glass language.
+   Banner and countdown sections keep their saved inline background
+   (usually dark maroon) and only gain the panel shape; text and
+   testimonial sections get light glass panels with dark text, unless
+   the section saved its own background + text colour, which win. */
+.fi-ai-banner {
+  border-radius: 24px;
+  border: 1px solid rgba(255,255,255,.18);
+  max-width: 1100px;
+  margin: 26px auto;
+  box-shadow: 0 18px 44px rgba(0,0,0,.3);
+}
+.fi-ai-text {
+  background: linear-gradient(160deg, rgba(255,255,255,.8), rgba(255,255,255,.55));
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 24px;
+  box-shadow: 0 18px 44px rgba(0,0,0,.28);
+  max-width: 1100px;
+  margin: 26px auto;
+}
+.fi-ai-testimonials {
+  background: linear-gradient(160deg, rgba(255,255,255,.8), rgba(255,255,255,.55));
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 24px;
+  box-shadow: 0 18px 44px rgba(0,0,0,.28);
+  max-width: 1100px;
+  margin: 26px auto;
+}
+.fi-ai-quotes blockquote {
+  background: rgba(255,255,255,.6);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,.65);
+}
+
+/* ---- Theme editor live preview: same dark backdrop (static, not
+   fixed, so it behaves inside the admin pane) — WYSIWYG. ---- */
+.fi-theme-live {
+  background: linear-gradient(180deg, #221016 0%, #160a0d 55%, #100708 100%);
+}
+
+/* ---- Phones: lighter blur so low-end devices stay smooth ---- */
+@media (max-width: 640px) {
+  .fi-header { margin: 10px 10px 0; padding: 8px 14px; top: 10px; }
+  .fi-mobile-menu { margin: 0 10px; top: 72px; }
+  .fi-hero-new { margin: 18px 12px 0; padding: 36px 20px; border-radius: 22px; }
+  .fi-hero-bubble { width: min(260px, 78vw); }
+  .fi-hero-visual { min-height: 340px; }
+  .fi-story { padding: 0 12px; }
+  .fi-subscribe { margin: 28px 12px; padding: 32px 20px; }
+  .fi-ai-banner, .fi-ai-text, .fi-ai-testimonials { margin: 26px 12px; }
+  .fi-detail, .fi-verify { margin: 18px 12px; }
+  .fi-card, .fi-collection-card, .fi-hero-new, .fi-cart, .fi-co-card,
+  .fi-detail, .fi-verify, .fi-ai-text, .fi-ai-testimonials {
+    -webkit-backdrop-filter: blur(8px) saturate(1.3);
+    backdrop-filter: blur(8px) saturate(1.3);
+  }
+}
