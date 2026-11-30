@@ -10,27 +10,6 @@ import './App.css';
 // the local product list so the site never goes blank.
 const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.com';
 
-// Google Places address autocomplete (checkout). The browser API key comes
-// from REACT_APP_GOOGLE_PLACES_KEY at build time (Vercel env var); without it
-// the address field stays a plain input. The key is restricted in Google Cloud
-// to this site (HTTP referrers) and to the Maps JavaScript + Places APIs.
-const GOOGLE_PLACES_KEY = process.env.REACT_APP_GOOGLE_PLACES_KEY || '';
-let googleMapsPromise = null;
-function loadGoogleMaps() {
-  if (!GOOGLE_PLACES_KEY) return Promise.resolve(false);
-  if (window.google && window.google.maps && window.google.maps.places) return Promise.resolve(true);
-  if (googleMapsPromise) return googleMapsPromise;
-  googleMapsPromise = new Promise((resolve) => {
-    const s = document.createElement('script');
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_PLACES_KEY}&libraries=places`;
-    s.async = true;
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.head.appendChild(s);
-  });
-  return googleMapsPromise;
-}
-
 const DEFAULT_THEME = {
   heroHeadline: 'Fragrance',
   heroHeadlineEm: 'that stays with you',
@@ -159,31 +138,6 @@ export default function App() {
   const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '', city: '', postalCode: '', notes: '' });
   const [coErr, setCoErr] = useState('');
   const [coPlacing, setCoPlacing] = useState(false);
-  const addressRef = useRef(null);
-  // Google Places autocomplete on the checkout address field: picking a
-  // suggestion fills the street address, city and postal code.
-  useEffect(() => {
-    if (!checkoutPage || !addressRef.current) return undefined;
-    let ac = null;
-    loadGoogleMaps().then((ok) => {
-      if (!ok || !addressRef.current || !window.google || !window.google.maps || !window.google.maps.places) return;
-      ac = new window.google.maps.places.Autocomplete(addressRef.current, { types: ['address'], fields: ['address_components', 'formatted_address'] });
-      ac.addListener('place_changed', () => {
-        const place = ac.getPlace();
-        if (!place || !place.address_components) return;
-        const comp = {};
-        place.address_components.forEach((c) => { c.types.forEach((t) => { comp[t] = c.long_name; }); });
-        const street = [comp.street_number, comp.route].filter(Boolean).join(' ');
-        setCustomer((prev) => ({
-          ...prev,
-          address: street || place.formatted_address || prev.address,
-          city: comp.locality || comp.administrative_area_level_2 || comp.administrative_area_level_1 || prev.city,
-          postalCode: comp.postal_code || prev.postalCode,
-        }));
-      });
-    });
-    return () => { if (ac && window.google && window.google.maps) window.google.maps.event.clearInstanceListeners(ac); };
-  }, [checkoutPage]);
   const [placedOrder, setPlacedOrder] = useState(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [verifyResult, setVerifyResult] = useState(null);
@@ -587,7 +541,7 @@ export default function App() {
                 <input type="email" placeholder="Email address" value={customer.email} onChange={e => setCustomer({ ...customer, email: e.target.value })} aria-label="Email address" />
                 <input type="tel" placeholder="Phone *" value={customer.phone} onChange={e => setCustomer({ ...customer, phone: e.target.value })} aria-label="Phone" />
                 <h3 className="fi-co-sec">Shipping address</h3>
-                <input ref={addressRef} placeholder="Delivery address *" autoComplete="off" value={customer.address} onChange={e => setCustomer({ ...customer, address: e.target.value })} aria-label="Delivery address" />
+                <input placeholder="Delivery address *" autoComplete="off" value={customer.address} onChange={e => setCustomer({ ...customer, address: e.target.value })} aria-label="Delivery address" />
                 <input placeholder="City" value={customer.city} onChange={e => setCustomer({ ...customer, city: e.target.value })} aria-label="City" />
                 <input placeholder="Postal code *" value={customer.postalCode} onChange={e => setCustomer({ ...customer, postalCode: e.target.value })} aria-label="Postal code" />
                 <textarea placeholder="Order notes (optional)" rows="3" value={customer.notes} onChange={e => setCustomer({ ...customer, notes: e.target.value })} aria-label="Order notes" />

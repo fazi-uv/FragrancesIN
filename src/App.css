@@ -863,10 +863,6 @@
 }
 .fi-hero-add:hover { filter: brightness(1.07); transform: none; }
 
-/* Google Places autocomplete dropdown (checkout address field) */
-.pac-container { z-index: 9999; font-family: inherit; border-radius: 10px; overflow: hidden; }
-.pac-item { font-size: 14px; padding: 8px 10px; cursor: pointer; }
-
 /* ---- Trust strip: dark glass chips on the dark backdrop ---- */
 .fi-trust { background: transparent; }
 .fi-trust div {
