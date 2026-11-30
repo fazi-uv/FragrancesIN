@@ -1280,7 +1280,16 @@
 
 /* ---- Phones: bottom glass menu on, lighter blur so low-end devices stay smooth ---- */
 @media (max-width: 640px) {
-  .fi-header { margin: 10px 10px 0; padding: 8px 14px; top: 10px; }
+  /* Mobile header pill: one complete rounded-rectangle glass pill, like
+     the bottom glass menu. Root cause of the broken look: on phones every
+     in-flow child of the header is display:none (menu button, nav, bag),
+     and the logo is absolutely positioned, so the pill collapsed to its
+     vertical padding only (~18px) while the 42px FI circle, centred on
+     it, stuck out ~12px above and below. A fixed min-height of 56px
+     (7px padding + 42px circle + 7px padding, border-box) contains the
+     whole logo with even glass all round; the centred absolute logo
+     stays put, so nothing else shifts. */
+  .fi-header { margin: 10px 10px 0; padding: 7px 16px; top: 10px; min-height: 56px; }
   .fi-mobile-menu { margin: 0 10px; top: 72px; }
   .fi-hero-new { margin: 18px 12px 0; padding: 36px 20px; border-radius: 22px; }
   .fi-hero-bubble { width: min(300px, 80vw); }
