@@ -8,9 +8,15 @@ const path = require('path');
 
 const files = [
   ['favicon.ico.b64', 'favicon.ico'],
+  ['favicon.png.b64', 'favicon.png'],
   ['logo192.png.b64', 'logo192.png'],
   ['logo512.png.b64', 'logo512.png'],
   ['apple-touch-icon.png.b64', 'apple-touch-icon.png'],
+  // PWA install icons — all derived from the user-chosen Design 1 favicon
+  // (gold foil FI monogram in a thin gold ring on black).
+  ['icon-192.png.b64', 'icon-192.png'],
+  ['icon-512.png.b64', 'icon-512.png'],
+  ['icon-maskable-512.png.b64', 'icon-maskable-512.png'],
 ];
 
 const srcDir = path.join(__dirname, 'favicons');

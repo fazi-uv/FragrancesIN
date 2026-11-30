@@ -252,20 +252,14 @@
 .fi-verify-ok { background: #e6f4ea; border: 1px solid #a3d9a5; }
 .fi-verify-bad { background: #fdecea; border: 1px solid #f5a3a3; }
 @media (max-width: 640px) { .fi-verify-form { flex-direction: column; } }
-.fi-contact-form { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; text-align: left; }
-.fi-contact-form input, .fi-contact-form textarea { padding: 12px 14px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; font-family: inherit; }
-.fi-contact-form button { padding: 12px 20px; border: none; border-radius: 8px; background: #3a0f14; color: #fff; cursor: pointer; font-size: 15px; }
-.fi-contact-form button:disabled { opacity: 0.6; cursor: default; }
-
-/* ---- Contact Us AI agent — floating button + chat panel.
-   Contact Us page only. Golden glass luxury, same tokens as the
-   header bag button. On phones the button sits above the bottom
-   glass menu (bottom: 84px) and the panel above the button. ---- */
-.fi-ai-fab { position: fixed; right: 16px; bottom: 24px; z-index: 80; border: 0; border-radius: 999px; min-height: 52px; padding: 0 20px; background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a); color: #171208; font-weight: 800; font-size: 15px; letter-spacing: .02em; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 14px 30px rgba(0,0,0,.45); transition: .25s; }
-.fi-ai-fab:hover { filter: brightness(1.07); }
-.fi-ai-panel { position: fixed; right: 16px; bottom: 88px; z-index: 90; width: min(360px, calc(100vw - 32px)); max-height: min(480px, calc(100vh - 180px)); display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, rgba(30,22,12,.97), rgba(12,9,6,.97)); border: 1px solid rgba(255,244,214,.18); box-shadow: 0 18px 44px rgba(0,0,0,.55); color: #f4ecdd; text-align: left; }
+/* ---- Contact Us AI agent — large inline chat panel, the main
+   Contact Us experience. Contact Us page only. Golden glass
+   luxury, same tokens as the header bag button. The old floating
+   button is gone; the panel is always visible, full width of the
+   section and tall enough to read and use comfortably. ---- */
+.fi-ai-panel { position: static; width: 100%; height: 560px; margin-top: 24px; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, rgba(30,22,12,.97), rgba(12,9,6,.97)); border: 1px solid rgba(255,244,214,.18); box-shadow: 0 18px 44px rgba(0,0,0,.55); color: #f4ecdd; text-align: left; }
+.fi-ai-online { color: #a3d9a5; font-size: 12px; font-weight: 600; }
 .fi-ai-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: rgba(201,163,92,.16); border-bottom: 1px solid rgba(255,244,214,.14); font-size: 14px; }
-.fi-ai-head button { background: none; border: 0; color: #f4ecdd; font-size: 15px; cursor: pointer; padding: 4px 8px; }
 .fi-ai-body { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .fi-ai-msg { margin: 0; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; white-space: pre-line; }
 .fi-ai-bot { background: rgba(255,250,238,.09); border: 1px solid rgba(255,244,214,.12); align-self: flex-start; max-width: 92%; }
@@ -280,8 +274,7 @@
 .fi-ai-foot { padding: 12px; border-top: 1px solid rgba(255,244,214,.14); text-align: center; }
 .fi-ai-foot button { border: 0; border-radius: 999px; padding: 10px 18px; background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a); color: #171208; font-weight: 800; font-size: 13px; cursor: pointer; }
 @media (max-width: 640px) {
-  .fi-ai-fab { right: 12px; bottom: 84px; }
-  .fi-ai-panel { right: 12px; bottom: 148px; max-height: calc(100vh - 220px); }
+  .fi-ai-panel { height: 520px; }
 }
 
 /* Dashboard sales graph (last 7 days, real orders only) */
@@ -1202,14 +1195,14 @@
 }
 .fi-verify h1 { color: #f4ecdd; }
 .fi-verify > p { color: rgba(244,236,221,.62); }
-.fi-verify-form input, .fi-contact-form input, .fi-contact-form textarea {
+.fi-verify-form input {
   background: rgba(10,8,5,.35);
   border: 1px solid rgba(255,244,214,.18);
   color: #f4ecdd;
 }
-.fi-verify-form input::placeholder, .fi-contact-form input::placeholder, .fi-contact-form textarea::placeholder { color: rgba(244,236,221,.38); }
-.fi-verify-form input:focus, .fi-contact-form input:focus, .fi-contact-form textarea:focus { border-color: #ecd096; outline: none; }
-.fi-verify-form button, .fi-contact-form button {
+.fi-verify-form input::placeholder { color: rgba(244,236,221,.38); }
+.fi-verify-form input:focus { border-color: #ecd096; outline: none; }
+.fi-verify-form button {
   background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a);
   color: #171208;
   font-weight: 800;
@@ -1365,7 +1358,11 @@
     width: max-content;
     max-width: calc(100vw - 24px);
     border-radius: 999px;
-    padding: 6px 8px;
+    /* 8px top/bottom padding + 38px Bag + 2px border = 56px total,
+       matching the 56px top header pill so both bars read as the
+       same size. (The header is min-height 56px border-box with an
+       absolutely-positioned logo, so 56px is its real height.) */
+    padding: 8px 8px;
     background: linear-gradient(135deg, rgba(255,250,238,.16), rgba(255,250,238,.055) 46%, rgba(255,250,238,.10));
     -webkit-backdrop-filter: blur(22px) saturate(150%);
     backdrop-filter: blur(22px) saturate(150%);
