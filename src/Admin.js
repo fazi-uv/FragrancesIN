@@ -308,7 +308,7 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
           <p className="fi-eyebrow">FRAGRANCES IN</p>
           <h2 {...pick('storyHeading')}>{theme.storyHeading}</h2>
           <p {...pick('storyText')}>{theme.storyText}</p>
-          <span className="fi-cta fi-cta-light">ABOUT US &rarr;</span>
+          <span className="fi-cta fi-cta-light">CONTACT US &rarr;</span>
         </div>
         <div className="fi-story-visual" aria-hidden="true" {...pick('storyImage')}>
           {theme.storyImage ? (
@@ -1546,7 +1546,7 @@ export default function Admin({ onBack }) {
                       </div>
                       <div className="fi-ord-body">
                         <div className="fi-ord-product">
-                          {prod && prod.image ? <img className="fi-admin-thumb" src={imgSrc(prod.image)} alt="" /> : <span className="fi-adm-swatch" style={{ background: (prod && prod.shade) || '#111' }}>FI</span>}
+                          {prod && productPhoto(prod, imgSrc) ? <img className="fi-admin-thumb" src={productPhoto(prod, imgSrc)} alt="" /> : <span className="fi-adm-swatch" style={{ background: (prod && prod.shade) || '#111' }}>FI</span>}
                           <span>
                             {(o.items || []).map((i, ix) => <span key={ix}><strong>{i.name}</strong><small>Quantity: {i.qty || 1}</small></span>)}
                             <small>{o.customer?.email || ''}{o.customer?.phone ? ` • ${o.customer.phone}` : ''}{o.customer?.address ? ` • ${o.customer.address}` : ''}{o.customer?.postalCode ? ` • Postal code ${o.customer.postalCode}` : ''}</small>
@@ -1605,7 +1605,7 @@ export default function Admin({ onBack }) {
                       <td><input type="checkbox" checked={selected.includes(p.id)} onChange={e => setSelected(s => e.target.checked ? [...s, p.id] : s.filter(x => x !== p.id))} aria-label={`Select ${p.name}`} /></td>
                       <td>
                         <span className="fi-adm-cell-name fi-adm-name-click" title="Click to view & edit details" onClick={() => openProductDetail(p)}>
-                          {p.image ? <img className="fi-admin-thumb" src={imgSrc(p.image)} alt="" /> : <span className="fi-adm-swatch" style={{ background: p.shade || '#111' }}>FI</span>}
+                          {productPhoto(p, imgSrc) ? <img className="fi-admin-thumb" src={productPhoto(p, imgSrc)} alt="" /> : <span className="fi-adm-swatch" style={{ background: p.shade || '#111' }}>FI</span>}
                           <span><strong>{p.name}</strong><small>{p.notes}{p.category ? ` • ${p.category}` : ''}</small><small>{expandedId === p.id ? '▴ Hide details' : '▾ Click to view & edit details'}</small></span>
                         </span>
                       </td>
@@ -1635,7 +1635,7 @@ export default function Admin({ onBack }) {
                         <td colSpan="8">
                           <form className="fi-adm-detail" onSubmit={saveDetailProduct}>
                             <div className="fi-adm-detail-head">
-                              {detailForm.image ? <img className="fi-admin-thumb" src={imgSrc(detailForm.image)} alt="" /> : <span className="fi-adm-swatch" style={{ background: detailForm.shade || '#111' }}>FI</span>}
+                              {productPhoto(p, imgSrc) ? <img className="fi-admin-thumb" src={productPhoto(p, imgSrc)} alt="" /> : <span className="fi-adm-swatch" style={{ background: detailForm.shade || '#111' }}>FI</span>}
                               <strong>{detailForm.name || 'Product details'}</strong>
                               <span className="fi-note">ID #{p.id}</span>
                             </div>

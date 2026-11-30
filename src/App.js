@@ -699,7 +699,7 @@ export default function App() {
           <p className="fi-eyebrow">FRAGRANCES IN</p>
           <h2>{theme.storyHeading}</h2>
           <p>{theme.storyText}</p>
-          <a className="fi-cta fi-cta-light" href="#shop">ABOUT US &rarr;</a>
+          <a className="fi-cta fi-cta-light" href="#contact">CONTACT US &rarr;</a>
         </div>
         <div className="fi-story-visual" aria-hidden="true" style={{ backgroundImage: 'linear-gradient(rgba(12,9,6,.2), rgba(12,9,6,.45)), url(/images/tall.webp)' }}>
           {theme.storyImage ? (
