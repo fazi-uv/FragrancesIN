@@ -31,7 +31,7 @@ const DEFAULT_THEME = {
   footerText: '\u00a9 2026 Fragrances In. All rights reserved.',
   topbarText: 'FREE SHIPPING ON ORDERS OVER $50',
   logoText: 'FRAGRANCES IN',
-  headerBg: '#ffffff',
+  headerBg: '#0c0906',
   heroHeadingSize: 'normal',
   heroHeadingColor: '',
   customSections: [],
@@ -57,7 +57,15 @@ function mergeTheme(data) {
     trust: Array.isArray(d.trust) && d.trust.length === 4 ? d.trust : DEFAULT_THEME.trust,
     topbarText: typeof d.topbarText === 'string' && d.topbarText.trim() ? d.topbarText : DEFAULT_THEME.topbarText,
     logoText: typeof d.logoText === 'string' && d.logoText.trim() ? d.logoText : DEFAULT_THEME.logoText,
-    headerBg: typeof d.headerBg === 'string' && d.headerBg.trim() ? d.headerBg : DEFAULT_THEME.headerBg,
+    // '#ffffff' was the old white-header default, saved automatically
+    // with the theme — never a deliberate pick. The approved Liquid
+    // Glass preview has a dark glass header (#0c0906), so a saved white
+    // falls back to the preview dark instead of washing the pill out.
+    headerBg: (() => {
+      const v = typeof d.headerBg === 'string' ? d.headerBg.trim() : '';
+      if (!v || v.toLowerCase() === '#ffffff' || v.toLowerCase() === '#fff') return DEFAULT_THEME.headerBg;
+      return v;
+    })(),
     heroHeadingSize: d.heroHeadingSize === 'large' ? 'large' : 'normal',
     heroHeadingColor: typeof d.heroHeadingColor === 'string' ? d.heroHeadingColor : '',
     customSections: normalizeSections(d.customSections),
@@ -166,6 +174,10 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
+      // Single-active-panel rule: navigating anywhere closes the bag
+      // drawer and the mobile menu — only the clicked thing shows.
+      setCartOpen(false);
+      setMenuOpen(false);
       setAdmin((window.location.hash === '#admin' || window.location.hash.startsWith('#admin?')));
       setVerify(window.location.hash === '#verify');
       setCheckoutPage(window.location.hash === '#checkout');
@@ -180,6 +192,24 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  // Single-active-panel rule: at most ONE of the bag drawer / mobile
+  // menu may be open. A click anywhere outside the open panel (and
+  // outside its trigger buttons) closes it, so only the thing the
+  // user clicked stays visible, and only while they are using it.
+  // The openers already close the other panel (see the bag / menu
+  // buttons); this effect handles clicks on anything else.
+  useEffect(() => {
+    if (!cartOpen && !menuOpen) return;
+    const onDown = (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('.fi-cart, .fi-mobile-menu, .fi-cart-btn, .fi-bottom-bag, .fi-mobile-bag, .fi-menu-btn')) return;
+      setCartOpen(false);
+      setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [cartOpen, menuOpen]);
 
   useEffect(() => {
     fetch(`${API_URL}/api/theme`)
@@ -311,6 +341,7 @@ export default function App() {
       const f = c.find(i => i.id === p.id);
       return f ? c.map(i => i.id === p.id ? { ...i, qty: i.qty + qty } : i) : [...c, { ...p, qty }];
     });
+    setMenuOpen(false);
     setCartOpen(true);
   };
   const changeQty = (id, d) => setCart(c => c.map(i => i.id === id ? { ...i, qty: Math.max(0, i.qty + d) } : i).filter(i => i.qty > 0));
@@ -357,12 +388,12 @@ export default function App() {
         <div className="fi-scene-veil" />
         <div className="fi-scene-grain" />
       </div>
-      <div className="fi-topbar"><span>{theme.topbarText}</span><span className="fi-topbar-right"><a href="#shop">Search</a><a href="#admin">Account</a></span></div>
+      <div className="fi-topbar"><span>{theme.topbarText}</span></div>
       <header ref={headerRef} className={`fi-header${navCollapsed ? ' fi-nav-collapsed' : ''}`} style={{ '--fi-header-bg': theme.headerBg }}>
-        <button className="fi-menu-btn" aria-label="Menu" onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
+        <button className="fi-menu-btn" aria-label="Menu" onClick={() => { setCartOpen(false); setMenuOpen(o => !o); }}><span /><span /><span /></button>
         <nav ref={navRef} className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
         <div ref={logoRef} className="fi-logo"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}<span className="fi-name-sub">LUXURY SCENTS</span></span></div>
-        <button className="fi-cart-btn" onClick={() => setCartOpen(!cartOpen)} aria-label="Your bag">
+        <button className="fi-cart-btn" onClick={() => { setMenuOpen(false); setCartOpen(!cartOpen); }} aria-label="Your bag">
           <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
           <span className="fi-cart-text">Bag ({count}) — ${total}</span>
           {count > 0 && <span ref={cartCountRef} className="fi-cart-count">{count}</span>}
@@ -743,11 +774,11 @@ export default function App() {
         <div className="fi-footer-bottom"><span>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
       </footer>
       {/* Mobile bottom glass menu — first four menu links + Bag.
-          The top header stays clean (logo + hamburger only); the full
-          menu, categories and Bag still live in the hamburger too. */}
+          The top header stays clean (centred logo only); on phones
+          this bottom menu is the only navigation. */}
       <nav className="fi-bottom-nav" aria-label="Quick menu">
         {theme.menu.slice(0, 4).map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}
-        <button type="button" className="fi-bottom-bag" onClick={() => setCartOpen(true)}>Bag ({count})</button>
+        <button type="button" className="fi-bottom-bag" onClick={() => { setMenuOpen(false); setCartOpen(true); }}>Bag ({count})</button>
       </nav>
     </div>
   );

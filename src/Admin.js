@@ -32,7 +32,7 @@ const DEFAULT_THEME = {
   footerText: '\u00a9 2026 Fragrances In. All rights reserved.',
   topbarText: 'FREE SHIPPING ON ORDERS OVER $50',
   logoText: 'FRAGRANCES IN',
-  headerBg: '#ffffff',
+  headerBg: '#0c0906',
   heroHeadingSize: 'normal',
   heroHeadingColor: '',
   customSections: [],
@@ -61,7 +61,15 @@ function mergeTheme(data) {
     trust: Array.isArray(d.trust) && d.trust.length === 4 ? d.trust : DEFAULT_THEME.trust,
     topbarText: typeof d.topbarText === 'string' && d.topbarText.trim() ? d.topbarText : DEFAULT_THEME.topbarText,
     logoText: typeof d.logoText === 'string' && d.logoText.trim() ? d.logoText : DEFAULT_THEME.logoText,
-    headerBg: typeof d.headerBg === 'string' && d.headerBg.trim() ? d.headerBg : DEFAULT_THEME.headerBg,
+    // '#ffffff' was the old white-header default, saved automatically
+    // with the theme — never a deliberate pick. The approved Liquid
+    // Glass preview has a dark glass header (#0c0906), so a saved white
+    // falls back to the preview dark instead of washing the pill out.
+    headerBg: (() => {
+      const v = typeof d.headerBg === 'string' ? d.headerBg.trim() : '';
+      if (!v || v.toLowerCase() === '#ffffff' || v.toLowerCase() === '#fff') return DEFAULT_THEME.headerBg;
+      return v;
+    })(),
     heroHeadingSize: d.heroHeadingSize === 'large' ? 'large' : 'normal',
     heroHeadingColor: typeof d.heroHeadingColor === 'string' ? d.heroHeadingColor : '',
     customSections: normalizeSections(d.customSections),

@@ -5,3 +5,7 @@ node_modules
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+# Preview photos + favicons are binary: their base64 sources live in
+# scripts/photos/ and scripts/favicons/ and are decoded at build time,
+# so the decoded files in public/ are never committed or pushed.
+public/images/

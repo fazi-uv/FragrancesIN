@@ -92,12 +92,13 @@
 .fi-header.fi-nav-collapsed .fi-menu-btn { display: block; }
 .fi-header.fi-nav-collapsed .fi-cart-btn { display: none; }
 @media (max-width: 640px) {
-  .fi-menu-btn { display: block; }
-  /* Mobile header: only the logo in front + the three-line menu.
-     Bag is hidden here — it lives inside the menu, with its cart icon. */
+  /* Mobile header: only the centred logo in front. The hamburger
+     button and its slide-down menu are gone on phones — navigation
+     lives in the bottom glass menu only. Bag is hidden here too. */
+  .fi-menu-btn { display: none !important; }
   .fi-cart-btn { display: none; }
   .fi-cart-text { display: none; }
-  .fi-mobile-menu { display: flex; }
+  .fi-mobile-menu { display: none !important; }
 }
 /* A collapsed header (any width) opens the same slide-down menu. */
 .fi-header.fi-nav-collapsed + .fi-mobile-menu { display: flex; }
@@ -267,9 +268,6 @@
 
 /* ---- Luxury homepage (reference design, Fragrances In branding) ---- */
 .fi-topbar { background: var(--fi-primary, #3a0f14); color: var(--fi-cream, #f6efe6); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; display: flex; justify-content: center; align-items: center; gap: 20px; padding: 8px 20px; position: relative; }
-.fi-topbar-right { position: absolute; right: 20px; display: flex; gap: 16px; align-items: center; }
-.fi-topbar-right a { color: var(--fi-cream, #f6efe6); text-decoration: none; font-size: 11px; letter-spacing: .14em; }
-.fi-topbar-right button { background: none; border: 0; color: var(--fi-cream, #f6efe6); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; padding: 0; }
 .fi-hero-new { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; text-align: left; padding: 64px 48px; background: linear-gradient(115deg, #2e0a0f 0%, #4a1218 55%, #5c1a20 100%); }
 .fi-hero-new .fi-hero-copy h1 { font-family: "Cormorant Garamond", Georgia, 'Times New Roman', serif; font-size: 58px; line-height: 1.08; font-weight: normal; color: var(--fi-cream, #f6efe6); }
 .fi-hero-new .fi-hero-copy h1 em { font-style: italic; color: var(--fi-cream, #f6efe6); }
@@ -323,7 +321,6 @@
   .fi-trust div:nth-child(2) { border-right: 0; }
   .fi-story { grid-template-columns: 1fr; }
   .fi-story-copy { padding: 44px 20px; }
-  .fi-topbar-right { display: none; }
   .fi-subscribe { padding: 32px 20px; }
 }
 
@@ -575,7 +572,7 @@
   -webkit-backdrop-filter: blur(22px) saturate(150%);
   backdrop-filter: blur(22px) saturate(150%);
   border: 1px solid rgba(255,244,214,.18);
-  box-shadow: inset 0 1px 0 rgba(255,252,240,.45), 0 12px 32px rgba(0,0,0,.35);
+  box-shadow: inset 0 1px 0 rgba(255,252,240,.45), inset 0 -1px 0 rgba(255,252,240,.06), inset 1px 0 0 rgba(255,252,240,.10), 0 24px 60px rgba(0,0,0,.42);
 }
 .fi-nav a {
   color: rgba(244,236,221,.62);
@@ -1257,7 +1254,8 @@
 /* ---- Mobile glass bottom menu (new, per the owner's request):
    hidden on desktop; on phones a fixed glass pill at the bottom
    with the first four menu links + a gold Bag button. The top
-   header stays clean (centred logo + hamburger only). ---- */
+   header stays clean (centred logo only — the hamburger is gone
+   on phones, this bottom menu is the only navigation). ---- */
 .fi-bottom-nav { display: none; }
 
 /* ---- Theme editor live preview: same dark backdrop so it stays WYSIWYG ---- */
