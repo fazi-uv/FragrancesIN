@@ -578,7 +578,7 @@ export default function App() {
                 <div className="fi-co-line"><span>Delivery</span><span>Free on orders over $50</span></div>
                 <div className="fi-co-total"><span>Total</span><strong>${total}</strong></div>
                 <p className="fi-note">Free delivery on orders over $50. For smaller orders the shop confirms any delivery charge when your order is placed.</p>
-                <button type="button" className="fi-admin-back" onClick={() => { window.location.hash = ''; window.scrollTo(0, 0); }}>← Continue shopping</button>
+                <button type="button" className="fi-co-continue" onClick={() => { window.location.hash = ''; window.scrollTo(0, 0); }}>← Continue shopping</button>
               </div>
               <form className="fi-co-card fi-co-form" onSubmit={placeOrder}>
                 <h2>Your details</h2>

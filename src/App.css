@@ -452,6 +452,21 @@
 .fi-co-line .fi-co-sub { color: #888; font-size: 13px; }
 .fi-co-line .fi-qty { display: inline-flex; align-items: center; gap: 8px; }
 .fi-co-line .fi-qty button { width: 28px; height: 28px; border: 1px solid #ddd; background: #fff; border-radius: 50%; cursor: pointer; font-size: 15px; }
+/* Checkout "Continue shopping" — same golden style as the header bag button. */
+.fi-co-continue {
+  border: 0;
+  border-radius: 999px;
+  padding: 0 22px;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a);
+  color: #171208;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 14px 30px rgba(0,0,0,.45);
+  transition: .25s;
+}
+.fi-co-continue:hover { filter: brightness(1.07); transform: none; }
 .fi-co-total { display: flex; justify-content: space-between; font-size: 19px; padding-top: 16px; }
 .fi-co-form { display: grid; gap: 12px; }
 .fi-co-form input, .fi-co-form textarea { padding: 11px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; font-family: inherit; }
