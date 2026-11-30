@@ -857,7 +857,7 @@ export default function App() {
           this bottom menu is the only navigation. */}
       <nav className="fi-bottom-nav" aria-label="Quick menu">
         {theme.menu.slice(0, 4).map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}
-        <button type="button" className="fi-bottom-bag" onClick={() => { setMenuOpen(false); setCartOpen(true); }}>Bag ({count})</button>
+        <button type="button" className="fi-bottom-bag" onClick={() => { setMenuOpen(false); setCartOpen(true); }}>Bag{count > 0 && <span className="fi-bottom-bag-count">{count}</span>}</button>
       </nav>
     </div>
   );
