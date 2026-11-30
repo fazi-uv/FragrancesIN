@@ -1352,3 +1352,265 @@
     backdrop-filter: blur(8px) saturate(1.3);
   }
 }
+
+/* ============================================================
+   LIQUID GLASS — admin panel, same tokens as the live
+   storefront (preview, 30 Nov 2026): gold #c9a35c,
+   gold-bright #ecd096, gold-deep #8a6a2f, paper #f4ecdd,
+   paper-dim rgba(244,236,221,.62), paper-faint
+   rgba(244,236,221,.38), ink #171208, scene #0c0906, glass
+   border rgba(255,244,214,.18), glass gradient 135deg
+   rgba(255,250,238,.16)/.055/46%/.10, blur 22px saturate
+   150%, preview .glass inset shadows. Look restyle only —
+   every admin feature, tab and button works exactly as
+   before. Everything is scoped under .fi-adm, so the
+   storefront is untouched; the Theme editor live preview
+   (.fi-theme-live) keeps its own storefront classes and is
+   only given the live scene backdrop behind it (see below).
+   The Menu manager is not restructured — only its inputs
+   and buttons get the same glass styling as the rest.
+   The AI purple accents (Add/Edit with AI) are kept as the
+   AI feature's own colour.
+   ============================================================ */
+
+/* ---- Admin scene: dark golden backdrop, like the shop ---- */
+.fi-adm {
+  background-color: #0c0906;
+  background-image:
+    radial-gradient(56vw 56vw at 88% -10%, rgba(181,127,46,.28) 0%, rgba(181,127,46,0) 65%),
+    radial-gradient(44vw 44vw at -10% 108%, rgba(93,58,23,.32) 0%, rgba(93,58,23,0) 65%),
+    radial-gradient(30vw 30vw at 50% 45%, rgba(236,208,150,.10) 0%, rgba(236,208,150,0) 65%),
+    linear-gradient(180deg, rgba(8,6,4,.25), rgba(8,6,4,.45));
+  background-attachment: fixed;
+  color: #f4ecdd;
+  color-scheme: dark;
+}
+
+/* ---- Glass sidebar ---- */
+.fi-adm .fi-adm-side {
+  background: linear-gradient(135deg, rgba(255,250,238,.16), rgba(255,250,238,.055) 46%, rgba(255,250,238,.10));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border-right: 1px solid rgba(255,244,214,.18);
+  color: #f4ecdd;
+}
+.fi-adm .fi-adm-brand { border-bottom-color: rgba(255,244,214,.18); color: #f4ecdd; }
+.fi-adm .fi-adm-brand .fi-mark { border-color: #ecd096; color: #ecd096; }
+.fi-adm .fi-adm-side nav button { color: rgba(244,236,221,.62); }
+.fi-adm .fi-adm-side nav button:hover { background: rgba(255,250,238,.09); color: #f4ecdd; }
+.fi-adm .fi-adm-side nav button.active {
+  background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a);
+  color: #171208;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 10px 24px rgba(0,0,0,.4);
+}
+.fi-adm .fi-nav-sub { color: rgba(244,236,221,.38); }
+.fi-adm .fi-adm-side nav button.active .fi-nav-sub { color: rgba(23,18,8,.65); }
+.fi-adm .fi-adm-side-foot { border-top-color: rgba(255,244,214,.18); }
+.fi-adm .fi-adm-side-foot button { color: rgba(244,236,221,.62); }
+.fi-adm .fi-adm-side-foot button:hover { color: #f4ecdd; }
+
+/* ---- Headings, text, messages ---- */
+.fi-adm .fi-adm-top h1 { color: #f4ecdd; }
+.fi-adm-main > div > h2, .fi-adm .fi-ord-head h2 { color: #f4ecdd; }
+.fi-adm-main > div > p { color: rgba(244,236,221,.62); }
+.fi-adm .fi-note { color: rgba(244,236,221,.38); }
+.fi-adm .fi-empty { color: rgba(244,236,221,.38); }
+.fi-adm .fi-admin-msg { background: rgba(255,250,238,.08); border: 1px solid rgba(255,244,214,.18); color: #ecd096; }
+.fi-adm .fi-admin-err { color: #f0a0a0; }
+.fi-adm .fi-admin-back { color: #ecd096; }
+
+/* ---- Glass fields (inputs, selects, textareas) ---- */
+.fi-adm .fi-admin-form input,
+.fi-adm .fi-admin-form select,
+.fi-adm .fi-admin-form textarea,
+.fi-adm .fi-adm-filters input,
+.fi-adm .fi-adm-filters select,
+.fi-adm .fi-adm-detail input,
+.fi-adm .fi-adm-detail select,
+.fi-adm .fi-adm-detail textarea,
+.fi-adm .fi-adm-inline,
+.fi-adm .fi-menu-row input,
+.fi-adm .fi-theme-row input[type="text"],
+.fi-adm .fi-theme-row select,
+.fi-adm .fi-ord-actions select {
+  background: rgba(255,250,238,.07);
+  border: 1px solid rgba(255,244,214,.18);
+  color: #f4ecdd;
+  border-radius: 10px;
+}
+.fi-adm input::placeholder, .fi-adm textarea::placeholder { color: rgba(244,236,221,.38); }
+.fi-adm .fi-admin-form input:focus,
+.fi-adm .fi-admin-form select:focus,
+.fi-adm .fi-admin-form textarea:focus,
+.fi-adm .fi-adm-filters input:focus,
+.fi-adm .fi-adm-filters select:focus,
+.fi-adm .fi-adm-detail input:focus,
+.fi-adm .fi-adm-detail select:focus,
+.fi-adm .fi-adm-detail textarea:focus,
+.fi-adm .fi-menu-row input:focus { border-color: #ecd096; outline: none; }
+.fi-adm .fi-admin-form label,
+.fi-adm .fi-adm-detail label,
+.fi-adm .fi-theme-row label { color: rgba(244,236,221,.62); }
+.fi-adm .fi-theme-row input[type="color"] { border: 1px solid rgba(255,244,214,.18); background: transparent; }
+
+/* ---- Buttons: glass ghost by default, gold gradient primary ---- */
+.fi-adm .fi-adm-top-actions button,
+.fi-adm .fi-adm-filters button,
+.fi-adm .fi-admin-list button,
+.fi-adm .fi-menu-row button,
+.fi-adm .fi-adm-detail-actions button,
+.fi-adm .fi-ord-actions button,
+.fi-adm .fi-theme-actions button,
+.fi-adm .fi-admin-form button[type="button"],
+.fi-adm .fi-edit-pop-head button,
+.fi-adm-main > div > button,
+.fi-adm-main > div > p > button,
+.fi-adm .fi-ai-result-actions button:last-child {
+  background: rgba(255,250,238,.07);
+  border: 1px solid rgba(255,244,214,.25);
+  color: #f4ecdd;
+}
+.fi-adm .fi-admin-form button[type="submit"],
+.fi-adm .fi-adm-create,
+.fi-adm .fi-adm-detail-actions button[type="submit"],
+.fi-adm .fi-edit-pop-done,
+.fi-adm .fi-ord-head > button,
+.fi-adm .fi-theme-actions button:first-child {
+  background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a);
+  border: 1px solid transparent;
+  color: #171208;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 10px 24px rgba(0,0,0,.4);
+}
+.fi-adm .fi-adm-create {
+  background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a) !important;
+  border-color: transparent !important;
+  color: #171208 !important;
+}
+.fi-adm .fi-ord-actions .fi-ord-cancel { background: transparent; color: #f0b0b0; border: 1px solid rgba(255,120,120,.45); }
+
+/* ---- Dashboard stat cards (glass) ---- */
+.fi-adm .fi-stat {
+  background: linear-gradient(135deg, rgba(255,250,238,.16), rgba(255,250,238,.055) 46%, rgba(255,250,238,.10));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+  box-shadow: inset 0 1px 0 rgba(255,252,240,.45), inset 0 -1px 0 rgba(255,252,240,.06), inset 1px 0 0 rgba(255,252,240,.10), 0 24px 60px rgba(0,0,0,.42);
+}
+.fi-adm .fi-stat strong { color: #ecd096; }
+.fi-adm .fi-stat span { color: rgba(244,236,221,.62); }
+
+/* ---- Sales graph (glass panel, gold bars) ---- */
+.fi-adm .fi-graph {
+  background: linear-gradient(135deg, rgba(255,250,238,.16), rgba(255,250,238,.055) 46%, rgba(255,250,238,.10));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+  box-shadow: inset 0 1px 0 rgba(255,252,240,.45), inset 0 -1px 0 rgba(255,252,240,.06), inset 1px 0 0 rgba(255,252,240,.10), 0 24px 60px rgba(0,0,0,.42);
+}
+.fi-adm .fi-graph-bar { background: linear-gradient(180deg, #ecd096, #c9a35c 55%, #a37f3a); }
+.fi-adm .fi-graph-val, .fi-adm .fi-graph-label { color: rgba(244,236,221,.62); }
+
+/* ---- Products table (glass) ---- */
+.fi-adm .fi-adm-table-wrap {
+  background: linear-gradient(135deg, rgba(255,250,238,.10), rgba(255,250,238,.04));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+}
+.fi-adm .fi-adm-table th { color: rgba(244,236,221,.38); border-bottom: 1px solid rgba(255,244,214,.12); }
+.fi-adm .fi-adm-table td { color: #f4ecdd; border-bottom: 1px solid rgba(255,244,214,.08); }
+.fi-adm .fi-adm-table tbody tr:hover td { background: rgba(255,250,238,.04); }
+.fi-adm .fi-adm-table td button { color: #ecd096; }
+.fi-adm .fi-adm-cell-name small { color: rgba(244,236,221,.38); }
+.fi-adm .fi-adm-cell-edit { border-bottom-color: #c9a35c; }
+.fi-adm .fi-adm-detail-row td { background: rgba(255,250,238,.05); }
+.fi-adm .fi-adm-status { color: #f4ecdd; }
+.fi-adm .fi-adm-status.off { color: #f0a0a0; }
+.fi-adm .fi-adm-stock-low { color: #f0a0a0; }
+.fi-adm .fi-admin-list li { border-bottom-color: rgba(255,244,214,.12); color: #f4ecdd; }
+.fi-adm .fi-admin-list button { color: #ecd096; }
+
+/* ---- Order cards (glass) ---- */
+.fi-adm .fi-ord-card {
+  background: linear-gradient(135deg, rgba(255,250,238,.10), rgba(255,250,238,.04));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+}
+.fi-adm .fi-ord-top { border-bottom-color: rgba(255,244,214,.12); color: rgba(244,236,221,.62); }
+.fi-adm .fi-ord-top strong { color: #f4ecdd; }
+.fi-adm .fi-ord-head-row { color: rgba(244,236,221,.38); }
+.fi-adm .fi-ord-tabs { border-bottom-color: rgba(255,244,214,.12); }
+.fi-adm .fi-ord-tabs button { color: rgba(244,236,221,.62); }
+.fi-adm .fi-ord-tabs button.active { color: #ecd096; border-bottom-color: #c9a35c; }
+.fi-adm .fi-ord-product small, .fi-adm .fi-ord-status small { color: rgba(244,236,221,.38); }
+
+/* ---- Login / lock card (glass) ---- */
+.fi-adm .fi-adm-lock-card {
+  background: linear-gradient(135deg, rgba(255,250,238,.16), rgba(255,250,238,.055) 46%, rgba(255,250,238,.10));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+  box-shadow: inset 0 1px 0 rgba(255,252,240,.45), inset 0 -1px 0 rgba(255,252,240,.06), inset 1px 0 0 rgba(255,252,240,.10), 0 24px 60px rgba(0,0,0,.42);
+}
+.fi-adm .fi-adm-lock-card .fi-mark { border-color: #ecd096; color: #ecd096; }
+.fi-adm .fi-adm-lock-card p { color: rgba(244,236,221,.62); }
+.fi-adm .fi-adm-lock-card .fi-admin-form input { background: rgba(255,250,238,.07); border: 1px solid rgba(255,244,214,.18); color: #f4ecdd; }
+.fi-adm .fi-adm-lock-card .fi-admin-form button {
+  background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a);
+  border: 1px solid transparent;
+  color: #171208;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 10px 24px rgba(0,0,0,.4);
+}
+.fi-adm .fi-adm-lock-card .fi-admin-form .fi-pw-toggle { color: #f4ecdd; border-color: rgba(255,244,214,.25); }
+.fi-adm .fi-admin-form .fi-pw-toggle { color: #f4ecdd; border-color: rgba(255,244,214,.25); background: transparent; }
+
+/* ---- Theme editor bar + popups (glass) ---- */
+.fi-adm .fi-clickedit-bar {
+  background: linear-gradient(135deg, rgba(255,250,238,.16), rgba(255,250,238,.055) 46%, rgba(255,250,238,.10));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+  box-shadow: 0 24px 60px rgba(0,0,0,.42);
+  color: #f4ecdd;
+}
+.fi-adm .fi-edit-pop {
+  background: linear-gradient(135deg, rgba(30,24,14,.94), rgba(12,9,6,.95));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+  box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  color: #f4ecdd;
+}
+.fi-adm .fi-edit-pop-head button { color: #f4ecdd; }
+.fi-adm .fi-edit-pop-body label { color: rgba(244,236,221,.62); }
+.fi-adm .fi-ai-zone:hover { background: rgba(255,250,238,.06); }
+.fi-adm .fi-ai-result { background: rgba(124,58,237,.14); border-color: rgba(196,141,255,.35); }
+.fi-adm .fi-ai-result p { color: #f4ecdd; }
+.fi-adm .fi-theme-preview { border: 1px solid rgba(255,244,214,.18); }
+
+/* ---- Theme editor preview: the live scene behind the glass ----
+   This is why the editor used to show the old light look: the
+   preview rendered the glass panels over a white container, while
+   the live shop has the dark golden scene behind them. The scene
+   markup (same divs as App.js) is rendered inside ThemePreview;
+   these rules pin it behind the preview content. */
+.fi-adm .fi-theme-live { position: relative; background: #0c0906; border-color: rgba(255,244,214,.18); }
+.fi-theme-live-scene { position: absolute; inset: 0; overflow: hidden; background: #0c0906; pointer-events: none; }
+.fi-theme-live > *:not(.fi-theme-live-scene) { position: relative; z-index: 1; }
+
+/* ---- Instant image preview (product / collection forms) ---- */
+.fi-img-preview {
+  margin-top: 4px;
+  padding: 12px;
+  border: 1px solid rgba(255,244,214,.18);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255,250,238,.10), rgba(255,250,238,.04));
+}
+.fi-img-preview-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ecd096; margin-bottom: 8px; }
+.fi-img-preview-note { display: block; font-size: 12px; color: rgba(244,236,221,.62); margin-bottom: 8px; }
+.fi-img-preview img { display: block; max-width: 220px; width: 100%; border-radius: 12px; }
+.fi-img-preview-empty { margin: 0; font-size: 13px; color: rgba(244,236,221,.38); }
+.fi-img-preview-error { margin: 0; font-size: 13px; color: #f0b0b0; }

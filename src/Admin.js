@@ -86,6 +86,26 @@ function imgSrc(image) {
   if (!image) return '';
   return image.startsWith('http') ? image : `${API_URL}${image}`;
 }
+// Instant image preview for the product / collection forms: shows the
+// image right in the form the moment it is picked or pasted, before
+// anything is saved — so the owner sees exactly which image is going
+// on the product. A broken/unreachable link shows a clear message
+// instead of a broken-image icon.
+function ImagePreview({ src, error, onError, label, note }) {
+  return (
+    <div className="fi-img-preview">
+      <span className="fi-img-preview-label">{label}</span>
+      {note ? <span className="fi-img-preview-note">{note}</span> : null}
+      {!src ? (
+        <p className="fi-img-preview-empty">No image yet — upload a file or paste an image link above.</p>
+      ) : error ? (
+        <p className="fi-img-preview-error">This image could not be loaded — check the link and try again.</p>
+      ) : (
+        <img src={src} alt="Product preview" onError={onError} />
+      )}
+    </div>
+  );
+}
 function norm(p) {
   return { ...p, status: p.status === 'Disabled' ? 'Disabled' : 'Available', stock: p.stock === undefined || p.stock === null || p.stock === '' ? 0 : Math.max(0, Number(p.stock) || 0), category: p.category || '', serial: p.serial || '', collection: p.collection || '' };
 }
@@ -178,6 +198,17 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
   );
   return (
     <div className="fi fi-theme-live" style={{ '--fi-primary': colors.primary, '--fi-cream': colors.cream, '--fi-gold': colors.gold, '--fi-button': colors.button }}>
+      {/* The live storefront's scene backdrop (dark golden scene behind
+          the glass panels, same as App.js) — without it the preview
+          showed the glass over white, not the live Liquid Glass look. */}
+      <div className="fi-theme-live-scene" aria-hidden="true">
+        <div className="fi-scene-photo" style={{ backgroundImage: 'url(/images/hero.jpg)' }} />
+        <div className="fi-scene-glow fi-scene-glow-a" />
+        <div className="fi-scene-glow fi-scene-glow-b" />
+        <div className="fi-scene-glow fi-scene-glow-c" />
+        <div className="fi-scene-veil" />
+        <div className="fi-scene-grain" />
+      </div>
       <div className="fi-topbar" {...pick('topbar')}><span>{theme.topbarText}</span></div>
       <div className="fi-theme-live-head" {...pick('headerBg', { background: theme.headerBg })}>
         <span {...pick('menu')}>{theme.menu.map(m => m.label).join('  ')}</span>
@@ -318,6 +349,10 @@ export default function Admin({ onBack }) {
   const [colMsg, setColMsg] = useState('');
   const [colFilter, setColFilter] = useState('All');
   const [colUploading, setColUploading] = useState(false);
+  // Instant collection-image preview: local object URL of the file
+  // just picked (shown while it uploads), and whether the link failed.
+  const [colLocalPreview, setColLocalPreview] = useState('');
+  const [colImgErr, setColImgErr] = useState(false);
   const [orders, setOrders] = useState([]);
   const [orderStatusFilter, setOrderStatusFilter] = useState('All');
   const [orderSearch, setOrderSearch] = useState('');
@@ -325,6 +360,10 @@ export default function Admin({ onBack }) {
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [uploading, setUploading] = useState(false);
+  // Instant product-image preview: a local object URL of the file just
+  // picked (shown while it uploads), and whether the current link failed.
+  const [localPreview, setLocalPreview] = useState('');
+  const [imgErr, setImgErr] = useState(false);
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -335,6 +374,8 @@ export default function Admin({ onBack }) {
   const [detailForm, setDetailForm] = useState(null);
   const [detailMsg, setDetailMsg] = useState('');
   const [detailSaving, setDetailSaving] = useState(false);
+  // Whether the image link in the inline product-detail form failed.
+  const [detailImgErr, setDetailImgErr] = useState(false);
   // Inline stock/price editing: which cell is being edited, its draft
   // value, and a flag so Escape cancels instead of saving on blur.
   const [cellEdit, setCellEdit] = useState(null);
@@ -519,7 +560,27 @@ export default function Admin({ onBack }) {
     printDoc(`Invoice — Order ${orderCode(o)}`, `<h1>Fragrances In — Invoice</h1><p><strong>Order ${esc(orderCode(o))}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Bill to:</strong> ${esc(c.name || '-')} — ${esc(c.email || '')} ${esc(c.phone || '')}<br>${esc(c.address || '')}${c.postalCode ? `, ${esc(c.postalCode)}` : ''}</p><table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p><strong>Total: $${o.total}</strong></p><p>Payment: Cash on Delivery — Status: ${esc(orderStatus(o))}</p>`);
   };
 
-  const uploadImage = async (file) => {
+  // Drop the local (not yet saved) product-image preview, if any.
+  const clearProductPreview = () => {
+    setLocalPreview(prev => { if (prev) URL.revokeObjectURL(prev); return ''; });
+    setImgErr(false);
+  };
+  // Drop the local (not yet saved) collection-image preview, if any.
+  const clearCollectionPreview = () => {
+    setColLocalPreview(prev => { if (prev) URL.revokeObjectURL(prev); return ''; });
+    setColImgErr(false);
+  };
+  // Pick a product image file: show it instantly (local object URL)
+  // while it uploads, so the owner sees exactly which image is going
+  // on the product before saving. The saved URL replaces it on success.
+  const pickProductImage = (file) => {
+    if (!file) return;
+    setImgErr(false);
+    const url = URL.createObjectURL(file);
+    setLocalPreview(prev => { if (prev) URL.revokeObjectURL(prev); return url; });
+    uploadImage(file, url);
+  };
+  const uploadImage = async (file, previewUrl) => {
     if (!file) return;
     setUploading(true);
     try {
@@ -529,9 +590,14 @@ export default function Admin({ onBack }) {
       if (!res.ok) throw new Error('Upload failed');
       const data = await res.json();
       setForm(f => ({ ...f, image: data.url }));
+      setImgErr(false);
       setMsg('Image uploaded — it will show on the product card.');
     } catch { setMsg('Image upload failed. Try a smaller JPG/PNG, or paste an image link below instead.'); }
     setUploading(false);
+    // The picked file is no longer needed as a local preview — the
+    // saved URL (or the error message) has taken over. Only clear the
+    // preview this upload created, in case another file was picked meanwhile.
+    if (previewUrl) setLocalPreview(prev => { if (prev === previewUrl) URL.revokeObjectURL(prev); return prev === previewUrl ? '' : prev; });
   };
 
   const saveProduct = async (e) => {
@@ -551,6 +617,7 @@ export default function Admin({ onBack }) {
       const p = await res.json();
       setMsg(isEdit ? `"${p.name}" updated.` : `"${p.name}" is live on the shop now.`);
       setForm(EMPTY_FORM);
+      clearProductPreview();
       load(); setTab('products');
     } catch { setMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
@@ -558,6 +625,7 @@ export default function Admin({ onBack }) {
   const editProduct = (p) => {
     setForm({ id: p.id, name: p.name, price: String(p.price), notes: p.notes || '', tag: p.tag || '', shade: p.shade || '#111111', image: p.image || '', description: p.description || '', stock: String(p.stock ?? 0), category: p.category || '', status: p.status || 'Available', serial: p.serial || '', collection: p.collection || '' });
     setMsg('');
+    clearProductPreview();
     setTab('add');
     window.scrollTo(0, 0);
   };
@@ -593,6 +661,7 @@ export default function Admin({ onBack }) {
     if (expandedId === p.id) { setExpandedId(null); setDetailForm(null); return; }
     setDetailForm({ id: p.id, name: p.name, price: String(p.price), notes: p.notes || '', tag: p.tag || '', shade: p.shade || '#111111', image: p.image || '', description: p.description || '', stock: String(p.stock ?? 0), category: p.category || '', status: p.status || 'Available', serial: p.serial || '', collection: p.collection || '' });
     setDetailMsg('');
+    setDetailImgErr(false);
     setExpandedId(p.id);
   };
   const saveDetailProduct = async (e) => {
@@ -663,7 +732,17 @@ export default function Admin({ onBack }) {
   // and the product shows under it in the shop. Renaming a collection
   // renames it on its products; deleting one leaves its products live
   // under "All" (the backend handles both).
-  const uploadCollectionImage = async (file) => {
+  // Pick a collection image file: show it instantly (local object URL)
+  // while it uploads, so the owner sees exactly which image is going
+  // on the collection before saving. The saved URL replaces it.
+  const pickCollectionImage = (file) => {
+    if (!file) return;
+    setColImgErr(false);
+    const url = URL.createObjectURL(file);
+    setColLocalPreview(prev => { if (prev) URL.revokeObjectURL(prev); return url; });
+    uploadCollectionImage(file, url);
+  };
+  const uploadCollectionImage = async (file, previewUrl) => {
     if (!file) return;
     setColUploading(true);
     try {
@@ -673,9 +752,14 @@ export default function Admin({ onBack }) {
       if (!res.ok) throw new Error('Upload failed');
       const data = await res.json();
       setColForm(f => ({ ...f, image: data.url }));
+      setColImgErr(false);
       setColMsg('Image uploaded — press Save to apply it to the collection.');
     } catch { setColMsg('Image upload failed. Try a smaller JPG/PNG, or paste an image link below instead.'); }
     setColUploading(false);
+    // The picked file is no longer needed as a local preview — the
+    // saved URL (or the error message) has taken over. Only clear the
+    // preview this upload created, in case another file was picked meanwhile.
+    if (previewUrl) setColLocalPreview(prev => { if (prev === previewUrl) URL.revokeObjectURL(prev); return prev === previewUrl ? '' : prev; });
   };
 
   const saveCollection = async (e) => {
@@ -696,6 +780,7 @@ export default function Admin({ onBack }) {
       const c = await res.json();
       setColMsg(isEdit ? `"${c.name}" updated.` : `"${c.name}" collection created.`);
       setColForm(EMPTY_COLLECTION);
+      clearCollectionPreview();
       loadCollections(); load();
     } catch { setColMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
@@ -703,6 +788,7 @@ export default function Admin({ onBack }) {
   const editCollection = (c) => {
     setColForm({ id: c.id, name: c.name, description: c.description || '', image: c.image || '' });
     setColMsg('');
+    clearCollectionPreview();
     window.scrollTo(0, 0);
   };
 
@@ -712,7 +798,7 @@ export default function Admin({ onBack }) {
     const res = await fetch(`${API_URL}/api/collections/${c.id}`, { method: 'DELETE', headers: headers() });
     if (!res.ok) { setColMsg('Could not delete the collection — try again.'); return; }
     setColMsg(`"${c.name}" collection deleted.`);
-    if (colForm.id === c.id) setColForm(EMPTY_COLLECTION);
+    if (colForm.id === c.id) { setColForm(EMPTY_COLLECTION); clearCollectionPreview(); }
     loadCollections(); load();
   };
 
@@ -1338,7 +1424,7 @@ export default function Admin({ onBack }) {
         <div className="fi-adm-brand"><span className="fi-mark">FI</span><span>FRAGRANCES IN</span></div>
         <nav>
           {nav.map(([key, label]) => (
-            <button key={key} className={(tab === key || (key === 'products' && tab === 'add') ? 'active' : '') + (key === 'orders' ? ' fi-nav-orders' : '')} onClick={() => { setTab(key); setMsg(''); if (key !== 'add') setForm(EMPTY_FORM); if (key === 'orders') { setOrderStatusFilter('Pending'); load(); } }}>
+            <button key={key} className={(tab === key || (key === 'products' && tab === 'add') ? 'active' : '') + (key === 'orders' ? ' fi-nav-orders' : '')} onClick={() => { setTab(key); setMsg(''); if (key !== 'add') { setForm(EMPTY_FORM); clearProductPreview(); } if (key === 'orders') { setOrderStatusFilter('Pending'); load(); } }}>
               {key === 'orders' ? (
                 <>
                   <span className="fi-nav-row"><span>{label}</span>{orderCounts.Pending > 0 && <span className="fi-nav-badge" title={`${orderCounts.Pending} new order(s)`}>{orderCounts.Pending}</span>}</span>
@@ -1549,12 +1635,13 @@ export default function Admin({ onBack }) {
                             <label>Serial<input value={detailForm.serial} onChange={e => setDetailForm({ ...detailForm, serial: e.target.value })} /></label>
                             <label>Tag<input value={detailForm.tag} onChange={e => setDetailForm({ ...detailForm, tag: e.target.value })} /></label>
                             <label>Colour<input type="color" value={detailForm.shade} onChange={e => setDetailForm({ ...detailForm, shade: e.target.value })} /></label>
-                            <label>Image link<input value={detailForm.image} onChange={e => setDetailForm({ ...detailForm, image: e.target.value })} placeholder="https://…" /></label>
+                            <label>Image link<input value={detailForm.image} onChange={e => { setDetailForm({ ...detailForm, image: e.target.value }); setDetailImgErr(false); }} placeholder="https://…" /></label>
+                            <ImagePreview src={detailForm.image ? imgSrc(detailForm.image) : ''} error={detailImgErr} onError={() => setDetailImgErr(true)} label="Preview — this is the image for this product" />
                             <label className="fi-adm-detail-wide">Notes<input value={detailForm.notes} onChange={e => setDetailForm({ ...detailForm, notes: e.target.value })} /></label>
                             <label className="fi-adm-detail-wide">Description<textarea rows="3" value={detailForm.description} onChange={e => setDetailForm({ ...detailForm, description: e.target.value })} /></label>
                             <div className="fi-adm-detail-actions">
                               <button type="submit" disabled={detailSaving}>{detailSaving ? 'Saving…' : 'Save changes'}</button>
-                              <button type="button" onClick={() => { setExpandedId(null); setDetailForm(null); }}>Cancel</button>
+                              <button type="button" onClick={() => { setExpandedId(null); setDetailForm(null); setDetailImgErr(false); }}>Cancel</button>
                               <button type="button" onClick={() => deleteProduct(p.id, p.name)}>Delete product</button>
                               {detailMsg && <span className="fi-admin-msg">{detailMsg}</span>}
                             </div>
@@ -1600,13 +1687,12 @@ export default function Admin({ onBack }) {
               <input placeholder="Tag (optional): Best Seller / New / Luxury" value={form.tag} onChange={e => setForm({ ...form, tag: e.target.value })} />
               <label>Colour <input type="color" value={form.shade} onChange={e => setForm({ ...form, shade: e.target.value })} /></label>
               <label>Product image — upload from your phone/computer
-                <input type="file" accept="image/*" onChange={e => uploadImage(e.target.files[0])} />
+                <input type="file" accept="image/*" onChange={e => { pickProductImage(e.target.files[0]); e.target.value = ''; }} />
               </label>
-              {uploading && <p>Uploading image…</p>}
-              <input placeholder="Or paste an image link (https://…)" value={form.image} onChange={e => setForm({ ...form, image: e.target.value })} />
-              {form.image && <img className="fi-admin-preview" src={imgSrc(form.image)} alt="Product preview" />}
+              <input placeholder="Or paste an image link (https://…)" value={form.image} onChange={e => { setForm({ ...form, image: e.target.value }); setImgErr(false); setLocalPreview(prev => { if (prev) URL.revokeObjectURL(prev); return ''; }); }} />
+              <ImagePreview src={localPreview || (form.image ? imgSrc(form.image) : '')} error={imgErr} onError={() => setImgErr(true)} label="Preview — this is the image for this product" note={uploading ? 'Uploading…' : ''} />
               <button type="submit">{form.id ? 'Save changes' : 'Add product — go live'}</button>
-              {form.id && <button type="button" onClick={() => { setForm(EMPTY_FORM); setTab('products'); }}>Cancel edit</button>}
+              {form.id && <button type="button" onClick={() => { setForm(EMPTY_FORM); clearProductPreview(); setTab('products'); }}>Cancel edit</button>}
             </form>
           </div>
         )}
@@ -1619,13 +1705,12 @@ export default function Admin({ onBack }) {
               <input placeholder="Collection name, e.g. Best Sellers" value={colForm.name} onChange={e => setColForm({ ...colForm, name: e.target.value })} />
               <textarea placeholder="Description — a short line shown on the collection card in the shop (optional)" rows="3" value={colForm.description} onChange={e => setColForm({ ...colForm, description: e.target.value })} />
               <label>Collection image — upload from your phone/computer
-                <input type="file" accept="image/*" onChange={e => { uploadCollectionImage(e.target.files[0]); e.target.value = ''; }} />
+                <input type="file" accept="image/*" onChange={e => { pickCollectionImage(e.target.files[0]); e.target.value = ''; }} />
               </label>
-              {colUploading && <p>Uploading image…</p>}
-              <input placeholder="Or paste an image link (https://…)" value={colForm.image} onChange={e => setColForm({ ...colForm, image: e.target.value })} />
-              {colForm.image && <img className="fi-admin-preview" src={imgSrc(colForm.image)} alt="Collection preview" />}
+              <input placeholder="Or paste an image link (https://…)" value={colForm.image} onChange={e => { setColForm({ ...colForm, image: e.target.value }); setColImgErr(false); setColLocalPreview(prev => { if (prev) URL.revokeObjectURL(prev); return ''; }); }} />
+              <ImagePreview src={colLocalPreview || (colForm.image ? imgSrc(colForm.image) : '')} error={colImgErr} onError={() => setColImgErr(true)} label="Preview — this is the image for this collection" note={colUploading ? 'Uploading…' : ''} />
               <button type="submit">{colForm.id ? 'Save changes' : 'Create collection'}</button>
-              {colForm.id && <button type="button" onClick={() => { setColForm(EMPTY_COLLECTION); setColMsg(''); }}>Cancel edit</button>}
+              {colForm.id && <button type="button" onClick={() => { setColForm(EMPTY_COLLECTION); clearCollectionPreview(); setColMsg(''); }}>Cancel edit</button>}
             </form>
             {colMsg && <p className="fi-admin-msg">{colMsg}</p>}
             <h2>All collections ({collections.length})</h2>
