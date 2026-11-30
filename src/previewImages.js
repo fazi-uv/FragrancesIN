@@ -1,10 +1,11 @@
-// The four real products (ids 1-4) show the owner's original photos,
-// used exactly as sent — no restyling. Ids 5-10 keep the approved
+// The five real products (ids 1-5) show the owner's original photos,
+// used exactly as sent — no restyling, except a background change the
+// owner asked for on Armani Code and Eternity. Ids 6-10 keep the approved
 // Liquid Glass preview photos. A product's own image (set in admin)
 // always wins; otherwise the preview photo for that id is shown.
 export const PREVIEW_IMAGES = {
   1: '/images/armani-code.png', 2: '/images/chanel-no5.png', 3: '/images/miss-dior.png',
-  4: '/images/coco-mademoiselle.png', 5: '/images/spotlight.webp', 6: '/images/goldcap.webp',
+  4: '/images/coco-mademoiselle.png', 5: '/images/eternity-for-women.png', 6: '/images/goldcap.webp',
   7: '/images/beige.webp', 8: '/images/rose.jpg', 9: '/images/rosegold.webp',
   10: '/images/uncapped.webp',
 };
