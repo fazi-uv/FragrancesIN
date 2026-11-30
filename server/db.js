@@ -133,6 +133,10 @@ const productSchema = new mongoose.Schema({
 
 const orderSchema = new mongoose.Schema({
   id: { type: Number, required: true, unique: true },
+  // Human-readable unique order code, e.g. FI-20261130-0001. Unique
+  // index is the backstop; sparse so orders saved before codes
+  // existed (no field at all) never collide with each other.
+  orderCode: { type: String, unique: true, sparse: true },
   items: { type: mongoose.Schema.Types.Mixed, default: [] },
   total: { type: Number, default: 0 },
   customer: { type: mongoose.Schema.Types.Mixed, default: {} },
@@ -187,6 +191,74 @@ async function findById(Model, id) {
     return await Model.findOne({ id: n }).lean();
   } catch {
     return null;
+  }
+}
+
+// ------------------------------------------------------- Unique order codes ---
+// Every order gets a human-readable, never-reused code like
+// FI-20261130-0001 (FI prefix + the order's creation date + a
+// per-day sequence). The numeric `id` stays the internal key used
+// by the PUT/DELETE routes and the admin panel, but the code is
+// what the owner sees everywhere — so two orders can never mix up.
+// The per-day sequence is a persistent counter (a Setting in Mongo,
+// settings.json in JSON mode), so deleting an order never frees its
+// code for reuse. The unique index on `orderCode` is the backstop.
+function orderCodeDateKey(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+function formatOrderCode(dateKey, seq) {
+  return `FI-${dateKey}-${String(seq).padStart(4, '0')}`;
+}
+// Next per-day sequence number, from the persistent counter. In
+// MongoDB the $inc is atomic, so two orders created at the same
+// moment still get different numbers.
+async function nextOrderSequence(dateKey) {
+  const key = `orderSeq:${dateKey}`;
+  if (isMongo()) {
+    const doc = await Setting.findOneAndUpdate(
+      { key },
+      { $inc: { value: 1 } },
+      { upsert: true, new: true }
+    ).lean();
+    return typeof doc.value === 'number' ? doc.value : 1;
+  }
+  const settings = readSettingsJson();
+  const next = (Number(settings[key]) || 0) + 1;
+  writeSettingsJson({ [key]: next });
+  return next;
+}
+// A fresh code for an order, from its creation date.
+async function assignOrderCode(order) {
+  const dateKey = orderCodeDateKey(order.createdAt) || orderCodeDateKey(new Date());
+  const seq = await nextOrderSequence(dateKey);
+  return formatOrderCode(dateKey, seq);
+}
+// Orders saved before codes existed (e.g. the live test Order #1)
+// get a code the first time orders are read, in id order, and the
+// code is saved back — so every order ends up with a unique code
+// without the owner doing anything.
+async function ensureOrderCodes() {
+  if (!isMongo()) {
+    const orders = readJson(ORDERS_FILE, []);
+    let changed = false;
+    for (const o of [...orders].sort((a, b) => (a.id || 0) - (b.id || 0))) {
+      if (o && !o.orderCode) {
+        o.orderCode = await assignOrderCode(o);
+        changed = true;
+      }
+    }
+    if (changed) writeJson(ORDERS_FILE, orders);
+    return;
+  }
+  const missing = await Order.find({ $or: [{ orderCode: { $exists: false } }, { orderCode: null }, { orderCode: '' }] }).sort({ id: 1 }).lean();
+  for (const o of missing) {
+    const code = await assignOrderCode(o);
+    await Order.updateOne({ _id: o._id }, { $set: { orderCode: code } });
   }
 }
 
@@ -379,6 +451,7 @@ async function deleteCollection(id) {
 
 // --------------------------------------------------------------- Orders ---
 async function getOrders() {
+  await ensureOrderCodes();
   if (!isMongo()) return readJson(ORDERS_FILE, []).map(normOrder);
   return (await Order.find().sort({ id: 1 }).lean()).map(o => normOrder(toPlain(o)));
 }
@@ -391,13 +464,29 @@ async function addOrder({ items, total, customer }) {
   if (!isMongo()) {
     const orders = readJson(ORDERS_FILE, []);
     order.id = orders.length + 1;
+    // Never reuse a code: the persistent counter only goes up, and
+    // a code already in the file is skipped over, so a deleted
+    // order's code is never handed to a new one.
+    const used = new Set(orders.map(o => o.orderCode).filter(Boolean));
+    order.orderCode = await assignOrderCode(order);
+    while (used.has(order.orderCode)) order.orderCode = await assignOrderCode(order);
     orders.push(order);
     writeJson(ORDERS_FILE, orders);
     return order;
   }
   order.id = await nextId(Order);
-  await new Order({ ...order, createdAt: new Date(order.createdAt) }).save();
-  return order;
+  // Save with the unique orderCode index as the backstop: on a
+  // duplicate-key error, draw a fresh code and try again.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    order.orderCode = await assignOrderCode(order);
+    try {
+      await new Order({ ...order, createdAt: new Date(order.createdAt) }).save();
+      return order;
+    } catch (err) {
+      if (err && err.code !== 11000) throw err;
+    }
+  }
+  throw new Error('Could not save order — could not assign a unique order code');
 }
 async function updateOrder(id, patch) {
   if (patch && patch.status !== undefined && !ORDER_STATUSES.includes(patch.status)) {

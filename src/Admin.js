@@ -94,6 +94,12 @@ const ORDER_STATUS_NOTES = {
 function orderStatus(o) {
   return ORDER_STATUSES.includes(o && o.status) ? o.status : 'Pending';
 }
+// The unique human-readable order code (FI-YYYYMMDD-NNNN) shown
+// everywhere in the admin. Orders saved before codes existed fall
+// back to the old "#<id>" display.
+function orderCode(o) {
+  return o && o.orderCode ? o.orderCode : `#${o && o.id}`;
+}
 // Escape text for the print windows (label / invoice).
 function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -396,7 +402,7 @@ export default function Admin({ onBack }) {
   const cancelOrder = (order) => {
     const st = orderStatus(order);
     if (st === 'Cancelled' || st === 'Delivered') return;
-    if (!window.confirm(`Cancel Order #${order.id}?`)) return;
+    if (!window.confirm(`Cancel Order ${orderCode(order)}?`)) return;
     updateOrderStatus(order, 'Cancelled');
   };
 
@@ -404,7 +410,7 @@ export default function Admin({ onBack }) {
   const exportOrdersCSV = () => {
     const rows = [['Order ID', 'Date', 'Customer', 'Email', 'Phone', 'Address', 'Postal Code', 'Items', 'Total', 'Payment', 'Status']];
     for (const o of visibleOrders) {
-      rows.push([o.id, new Date(o.createdAt).toLocaleString(), o.customer?.name || '', o.customer?.email || '', o.customer?.phone || '', o.customer?.address || '', o.customer?.postalCode || '', (o.items || []).map(i => `${i.name} x${i.qty || 1}`).join('; '), o.total, 'Cash on Delivery', orderStatus(o)]);
+      rows.push([orderCode(o), new Date(o.createdAt).toLocaleString(), o.customer?.name || '', o.customer?.email || '', o.customer?.phone || '', o.customer?.address || '', o.customer?.postalCode || '', (o.items || []).map(i => `${i.name} x${i.qty || 1}`).join('; '), o.total, 'Cash on Delivery', orderStatus(o)]);
     }
     const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
@@ -457,11 +463,11 @@ export default function Admin({ onBack }) {
     const items = o.items || [];
     const rows = items.map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty || 1}</td><td>$${i.price}</td><td>$${((Number(i.price) || 0) * (i.qty || 1)).toFixed(2)}</td></tr>`).join('') || '<tr><td colspan="4">—</td></tr>';
     const total = Number(o.total) || 0;
-    printDoc(`Shipping label — Order #${o.id}`, `
+    printDoc(`Shipping label — Order ${orderCode(o)}`, `
       <p class="brand">FRAGRANCES IN</p>
       <p class="brand-sub">Shipping Label</p>
       <hr class="rule">
-      <div class="meta"><span><strong>Order #${esc(o.id)}</strong></span><span>${esc(new Date(o.createdAt).toLocaleString())}</span><span>Payment: <strong>Cash on Delivery</strong></span></div>
+      <div class="meta"><span><strong>Order ${esc(orderCode(o))}</strong></span><span>${esc(new Date(o.createdAt).toLocaleString())}</span><span>Payment: <strong>Cash on Delivery</strong></span></div>
       <div class="sec"><h2>Ship to</h2>
         ${labelRow('Name', c.name)}
         ${labelRow('Delivery address', c.address)}
@@ -477,7 +483,7 @@ export default function Admin({ onBack }) {
   const printInvoice = (o) => {
     const c = o.customer || {};
     const rows = (o.items || []).map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty || 1}</td><td>$${i.price}</td><td>$${(Number(i.price) || 0) * (i.qty || 1)}</td></tr>`).join('');
-    printDoc(`Invoice — Order #${o.id}`, `<h1>Fragrances In — Invoice</h1><p><strong>Order #${o.id}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Bill to:</strong> ${esc(c.name || '-')} — ${esc(c.email || '')} ${esc(c.phone || '')}<br>${esc(c.address || '')}${c.postalCode ? `, ${esc(c.postalCode)}` : ''}</p><table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p><strong>Total: $${o.total}</strong></p><p>Payment: Cash on Delivery — Status: ${esc(orderStatus(o))}</p>`);
+    printDoc(`Invoice — Order ${orderCode(o)}`, `<h1>Fragrances In — Invoice</h1><p><strong>Order ${esc(orderCode(o))}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Bill to:</strong> ${esc(c.name || '-')} — ${esc(c.email || '')} ${esc(c.phone || '')}<br>${esc(c.address || '')}${c.postalCode ? `, ${esc(c.postalCode)}` : ''}</p><table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p><strong>Total: $${o.total}</strong></p><p>Payment: Cash on Delivery — Status: ${esc(orderStatus(o))}</p>`);
   };
 
   const uploadImage = async (file) => {
@@ -1261,6 +1267,7 @@ export default function Admin({ onBack }) {
       if (!orderSearch.trim()) return true;
       const q = orderSearch.trim().toLowerCase();
       return String(o.id).includes(q)
+        || (o.orderCode || '').toLowerCase().includes(q)
         || (o.customer?.name || '').toLowerCase().includes(q)
         || orderStatus(o).toLowerCase().includes(q);
     })
@@ -1358,7 +1365,7 @@ export default function Admin({ onBack }) {
             <h2>Latest orders</h2>
             {orders.length === 0 ? <p>No orders yet. When a customer checks out, it appears here and an email goes to rajputfaraz086@gmail.com (once email is set up in Render).</p> : (
               <ul className="fi-admin-list">{orders.slice(-5).reverse().map(o => (
-                <li key={o.id}>Order #{o.id} — ${o.total} — {new Date(o.createdAt).toLocaleString()} — {orderStatus(o)} — {(o.items || []).map(i => `${i.name} x${i.qty || 1}`).join(', ')}</li>
+                <li key={o.id}>Order {orderCode(o)} — ${o.total} — {new Date(o.createdAt).toLocaleString()} — {orderStatus(o)} — {(o.items || []).map(i => `${i.name} x${i.qty || 1}`).join(', ')}</li>
               ))}</ul>
             )}
             <button onClick={() => { setForm(EMPTY_FORM); setTab('add'); }}>+ Add a product</button>
@@ -1402,7 +1409,7 @@ export default function Admin({ onBack }) {
                       <div className="fi-ord-top">
                         <span>Customer: <strong>{o.customer?.name || '-'}</strong></span>
                         <span>Date of Order: <strong>{new Date(o.createdAt).toLocaleDateString()}</strong></span>
-                        <span>Order ID: <strong>#{o.id}</strong></span>
+                        <span>Order ID: <strong>{orderCode(o)}</strong></span>
                       </div>
                       <div className="fi-ord-body">
                         <div className="fi-ord-product">
@@ -1420,7 +1427,7 @@ export default function Admin({ onBack }) {
                           <small>{ORDER_STATUS_NOTES[orderStatus(o)]}</small>
                         </div>
                         <div className="fi-ord-actions">
-                          <select value={orderStatus(o)} onChange={e => updateOrderStatus(o, e.target.value)} aria-label={`Status for order ${o.id}`}>{ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select>
+                          <select value={orderStatus(o)} onChange={e => updateOrderStatus(o, e.target.value)} aria-label={`Status for order ${orderCode(o)}`}>{ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select>
                           <button onClick={() => printLabel(o)}>Print Label</button>
                           <button onClick={() => printInvoice(o)}>Invoice</button>
                           <button className="fi-ord-cancel" disabled={!canCancel} onClick={() => cancelOrder(o)}>Cancel Order</button>

@@ -260,7 +260,7 @@ app.post('/api/orders', async (req, res) => {
   if (!items || !items.length) return res.status(400).json({ error: 'items are required' });
   const order = await store.addOrder({ items, total: total || 0, customer: customer || {} });
   const emailResult = await sendAdminOrderNotification({
-    orderNumber: order.id,
+    orderNumber: order.orderCode || order.id,
     customerName: (order.customer && order.customer.name) || '',
     total: order.total
   });
