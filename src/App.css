@@ -123,6 +123,17 @@
    there are Pending orders, and the number comes from the real orders
    list, so it is never a stale or invented count. */
 .fi-nav-badge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #8c2f39; color: #f6efe6; font-size: 12px; font-weight: bold; }
+/* Daily-orders notification under the Orders nav item — a small
+   "Today N · Total M" line in the same notification style as the
+   Pending badge, so today's orders and the total are visible at a
+   glance right next to Orders. The numbers come from the real orders
+   list, so they survive restarts (MongoDB with JSON fallback) and
+   update as orders arrive. Shown even at zero, so the owner always
+   sees the counts instead of guessing whether the panel loaded. */
+.fi-adm-side nav button.fi-nav-orders { flex-direction: column; align-items: stretch; gap: 2px; }
+.fi-nav-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.fi-nav-sub { font-size: 11px; font-weight: normal; letter-spacing: .02em; color: #9a917f; }
+.fi-adm-side nav button.active .fi-nav-sub { color: rgba(17, 17, 17, .65); }
 .fi-adm-side-foot { padding: 12px; border-top: 1px solid #2a2a2a; display: grid; gap: 4px; }
 .fi-adm-side-foot button { background: none; border: 0; color: #cfc8bd; text-align: left; padding: 8px 14px; font-size: 14px; cursor: pointer; }
 .fi-adm-side-foot button:hover { color: #fff; }

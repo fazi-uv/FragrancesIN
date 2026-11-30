@@ -337,6 +337,15 @@ export default function Admin({ onBack }) {
     fetch(`${API_URL}/api/orders`, { headers: headers() }).then(r => r.json()).then(d => Array.isArray(d) && setOrders(d)).catch(() => {});
   }, [headers]);
   useEffect(() => { if (authed) { load(); loadTheme(); loadCollections(); } }, [authed, load, loadTheme, loadCollections]);
+  // Keep the orders list fresh while the admin panel is open, so the
+  // sidebar notification (today/total counts) updates when a new order
+  // arrives without a page reload. 30 seconds is light on the free
+  // Render service and the orders payload is small.
+  useEffect(() => {
+    if (!authed) return undefined;
+    const id = setInterval(() => { load(); }, 30000);
+    return () => clearInterval(id);
+  }, [authed, load]);
 
   const login = async (e) => {
     e.preventDefault();
@@ -407,18 +416,63 @@ export default function Admin({ onBack }) {
   };
 
   // Print a document (shipping label / invoice) in a new window,
-  // using only this order's real data.
+  // using only this order's real data. Shared professional print
+  // styling: luxury Fragrances In branding, clean alignment, and
+  // print-safe colours/margins so it prints cleanly on paper.
   const printDoc = (title, body) => {
     const w = window.open('', '_blank', 'width=700,height=800');
     if (!w) return;
-    w.document.write(`<!doctype html><html><head><title>${esc(title)}</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h1{font-size:20px;margin-bottom:4px}p{margin:4px 0}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border:1px solid #ddd;padding:8px;text-align:left}</style></head><body>${body}</body></html>`);
+    w.document.write(`<!doctype html><html><head><title>${esc(title)}</title><style>
+      *{box-sizing:border-box}
+      @page{size:auto;margin:12mm}
+      body{font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;padding:8px 4px;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .doc{max-width:620px;margin:0 auto}
+      .brand{font-family:Georgia,'Times New Roman',serif;font-size:24px;letter-spacing:6px;text-align:center;color:#111;margin:0}
+      .brand-sub{font-size:11px;letter-spacing:4px;text-transform:uppercase;text-align:center;color:#a8853f;margin:6px 0 0}
+      .rule{border:none;border-top:2px solid #a8853f;margin:14px 0}
+      h1{font-size:16px;letter-spacing:2px;text-transform:uppercase;margin:0 0 4px}
+      p{margin:4px 0;line-height:1.45}
+      .meta{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:#333}
+      .sec{border:1px solid #ddd;border-radius:6px;padding:14px 16px;margin-top:14px}
+      .sec h2{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a8853f;margin:0 0 10px}
+      .row{display:flex;gap:12px;padding:3px 0;font-size:14px}
+      .row .k{flex:0 0 130px;color:#666}
+      .row .v{flex:1;font-weight:600;overflow-wrap:anywhere;word-break:break-word}
+      table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+      td,th{border:1px solid #ddd;padding:8px;text-align:left}
+      th{background:#f7f3ea}
+      .total{font-size:16px;margin-top:14px}
+      .note{font-size:12px;color:#555;text-align:center;margin-top:18px}
+      @media print{body{padding:0}.sec{break-inside:avoid}table{break-inside:avoid}}
+    </style></head><body><div class="doc">${body}</div></body></html>`);
     w.document.close();
     w.focus();
     w.print();
   };
+  // One labelled row on the shipping label. A missing value shows
+  // as "—" so the label always looks complete and professional.
+  const labelRow = (k, v) => `<div class="row"><span class="k">${esc(k)}</span><span class="v">${esc(v && String(v).trim() ? v : '—')}</span></div>`;
   const printLabel = (o) => {
     const c = o.customer || {};
-    printDoc(`Shipping label — Order #${o.id}`, `<h1>Fragrances In — Shipping Label</h1><p><strong>Order #${o.id}</strong> — ${esc(new Date(o.createdAt).toLocaleString())}</p><p><strong>Ship to:</strong><br>${esc(c.name || '-')}<br>${esc(c.address || '')}${c.postalCode ? `<br>${esc(c.postalCode)}` : ''}<br>${esc(c.phone || '')}<br>${esc(c.email || '')}</p><p><strong>Items:</strong><br>${(o.items || []).map(i => esc(`${i.name} x${i.qty || 1}`)).join('<br>') || '-'}</p><p><strong>Total:</strong> $${o.total} — Cash on Delivery</p>`);
+    const items = o.items || [];
+    const rows = items.map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty || 1}</td><td>$${i.price}</td><td>$${((Number(i.price) || 0) * (i.qty || 1)).toFixed(2)}</td></tr>`).join('') || '<tr><td colspan="4">—</td></tr>';
+    const total = Number(o.total) || 0;
+    printDoc(`Shipping label — Order #${o.id}`, `
+      <p class="brand">FRAGRANCES IN</p>
+      <p class="brand-sub">Shipping Label</p>
+      <hr class="rule">
+      <div class="meta"><span><strong>Order #${esc(o.id)}</strong></span><span>${esc(new Date(o.createdAt).toLocaleString())}</span><span>Payment: <strong>Cash on Delivery</strong></span></div>
+      <div class="sec"><h2>Ship to</h2>
+        ${labelRow('Name', c.name)}
+        ${labelRow('Delivery address', c.address)}
+        ${labelRow('City', c.city)}
+        ${labelRow('Postal code', c.postalCode)}
+        ${labelRow('Phone', c.phone)}
+        ${labelRow('Email', c.email)}
+      </div>
+      <table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="total"><strong>Total: $${total.toFixed(2)}</strong> — Cash on Delivery. Please collect $${total.toFixed(2)} on delivery.</p>
+      <p class="note">Thank you for shopping with Fragrances In · fragrancesin.vercel.app</p>`);
   };
   const printInvoice = (o) => {
     const c = o.customer || {};
@@ -1191,6 +1245,16 @@ export default function Admin({ onBack }) {
   });
   const lowStock = products.filter(p => (p.stock ?? 0) <= 5);
   const orderCounts = ORDER_STATUSES.reduce((acc, s) => { acc[s] = orders.filter(o => orderStatus(o) === s).length; return acc; }, {});
+  // Orders received today (local date) — drives the notification line
+  // under Orders in the sidebar. Uses the same local-date key as the
+  // sales graph, so the count matches the dashboard. Orders with an
+  // unreadable date are ignored, never counted as today.
+  const todayKey = (() => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; })();
+  const todayCount = orders.filter(o => {
+    const d = new Date(o.createdAt);
+    if (Number.isNaN(d.getTime())) return false;
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` === todayKey;
+  }).length;
   const visibleOrders = [...orders]
     .filter(o => orderStatusFilter === 'All' || orderStatus(o) === orderStatusFilter)
     .filter(o => {
@@ -1234,7 +1298,14 @@ export default function Admin({ onBack }) {
         <div className="fi-adm-brand"><span className="fi-mark">FI</span><span>FRAGRANCES IN</span></div>
         <nav>
           {nav.map(([key, label]) => (
-            <button key={key} className={tab === key || (key === 'products' && tab === 'add') ? 'active' : ''} onClick={() => { setTab(key); setMsg(''); if (key !== 'add') setForm(EMPTY_FORM); if (key === 'orders') setOrderStatusFilter('Pending'); }}>{label}{key === 'orders' && orderCounts.Pending > 0 && <span className="fi-nav-badge" title={`${orderCounts.Pending} new order(s)`}>{orderCounts.Pending}</span>}</button>
+            <button key={key} className={(tab === key || (key === 'products' && tab === 'add') ? 'active' : '') + (key === 'orders' ? ' fi-nav-orders' : '')} onClick={() => { setTab(key); setMsg(''); if (key !== 'add') setForm(EMPTY_FORM); if (key === 'orders') { setOrderStatusFilter('Pending'); load(); } }}>
+              {key === 'orders' ? (
+                <>
+                  <span className="fi-nav-row"><span>{label}</span>{orderCounts.Pending > 0 && <span className="fi-nav-badge" title={`${orderCounts.Pending} new order(s)`}>{orderCounts.Pending}</span>}</span>
+                  <span className="fi-nav-sub" title={`${todayCount} order(s) today · ${orders.length} total`}>Today {todayCount} · Total {orders.length}</span>
+                </>
+              ) : label}
+            </button>
           ))}
         </nav>
         <div className="fi-adm-side-foot">
@@ -1265,6 +1336,7 @@ export default function Admin({ onBack }) {
             <div className="fi-stats">
               <div className="fi-stat"><strong>{products.length}</strong><span>Products live</span></div>
               <div className="fi-stat"><strong>{orders.length}</strong><span>Total orders</span></div>
+              <div className="fi-stat"><strong>{todayCount}</strong><span>Orders today</span></div>
               <div className="fi-stat"><strong>${revenue}</strong><span>Total sales</span></div>
             </div>
             <h2>Sales — last 7 days</h2>
