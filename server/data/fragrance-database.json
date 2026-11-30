@@ -1,1 +1,116 @@
-[{"category":"Signature","id":1,"name":"Fragrance 01 — Noir","notes":"Oud • Amber • Vanilla","price":49,"shade":"#111111","status":"Available","stock":12,"tag":"Best Seller"},{"category":"Signature","id":2,"name":"Fragrance 02 — Blanc","notes":"Jasmine • Musk • Pear","price":45,"shade":"#e8ddd0","status":"Available","stock":8,"tag":"New"},{"category":"Signature","id":3,"name":"Fragrance 03 — Gold","notes":"Saffron • Rose • Sandalwood","price":59,"shade":"#c9a86a","status":"Available","stock":15,"tag":"Luxury"},{"category":"Signature","id":4,"name":"Fragrance 04 — Vert","notes":"Bergamot • Green Tea • Cedar","price":39,"shade":"#2e4a3a","status":"Available","stock":20,"tag":""},{"category":"Signature","id":5,"name":"Fragrance 05 — Rouge","notes":"Cherry • Peony • Patchouli","price":55,"shade":"#7a1f2b","status":"Available","stock":5,"tag":"New"},{"category":"Signature","id":6,"name":"Fragrance 06 — Ocean","notes":"Sea Salt • Citrus • Driftwood","price":42,"shade":"#2f5d7a","status":"Available","stock":18,"tag":""},{"category":"Signature","id":7,"name":"Fragrance 07 — Nuit","notes":"Black Pepper • Leather • Tonka","price":65,"shade":"#1a1a2e","status":"Available","stock":10,"tag":"Luxury"},{"category":"Signature","id":8,"name":"Fragrance 08 — Fleur","notes":"Lily • Orange Blossom • Musk","price":38,"shade":"#d9a5b3","status":"Available","stock":7,"tag":""},{"category":"Signature","id":9,"name":"Fragrance 09 — Ambre","notes":"Amber • Honey • Benzoin","price":52,"shade":"#8a5a2b","status":"Available","stock":14,"tag":"Best Seller"},{"category":"Signature","id":10,"name":"Fragrance 10 — Classic","notes":"Lavender • Vetiver • Oakmoss","price":47,"shade":"#4a4a4a","status":"Available","stock":9,"tag":""}]
+[
+ {
+  "category": "Signature",
+  "id": 1,
+  "name": "Armani Code",
+  "notes": "Cardamom • Lavender • Tonka Bean",
+  "price": 49,
+  "shade": "#111111",
+  "status": "Available",
+  "stock": 12,
+  "tag": "Best Seller",
+  "description": "Armani Code Profumo — a deep, warm and luxurious evening scent. Cardamom and lavender open fresh, tonka bean adds sweetness, and amber and leather linger for hours. Eau de Parfum Pour Homme, 50 ml spray."
+ },
+ {
+  "category": "Signature",
+  "id": 2,
+  "name": "Chanel N°5",
+  "notes": "Aldehydes • Jasmine • Rose",
+  "price": 45,
+  "shade": "#e8ddd0",
+  "status": "Available",
+  "stock": 8,
+  "tag": "New",
+  "description": "The world’s most iconic fragrance — sparkling aldehydes, soft jasmine and rose, resting on sandalwood and vanilla. Classic, elegant and timeless. Eau de Parfum, 50 ml spray."
+ },
+ {
+  "category": "Signature",
+  "id": 3,
+  "name": "Miss Dior Blooming Bouquet",
+  "notes": "Peony • Rose • White Musk",
+  "price": 59,
+  "shade": "#c9a86a",
+  "status": "Available",
+  "stock": 15,
+  "tag": "Luxury",
+  "description": "A fresh, tender floral bouquet — peony and Damascus rose wrapped in white musk, light as spring air and endlessly romantic. Eau de Toilette, 50 ml spray."
+ },
+ {
+  "category": "Signature",
+  "id": 4,
+  "name": "Coco Mademoiselle Intense",
+  "notes": "Orange • Rose • Patchouli",
+  "price": 39,
+  "shade": "#2e4a3a",
+  "status": "Available",
+  "stock": 20,
+  "tag": "",
+  "description": "A deeper, warmer take on Coco Mademoiselle — Sicilian orange and bergamot up top, rose and jasmine at the heart, patchouli, vanilla and tonka bean underneath. Bold, elegant and long-lasting. Eau de Parfum Intense, 100 ml spray."
+ },
+ {
+  "category": "Signature",
+  "id": 5,
+  "name": "Fragrance 05 — Rouge",
+  "notes": "Cherry • Peony • Patchouli",
+  "price": 55,
+  "shade": "#7a1f2b",
+  "status": "Available",
+  "stock": 5,
+  "tag": "New"
+ },
+ {
+  "category": "Signature",
+  "id": 6,
+  "name": "Fragrance 06 — Ocean",
+  "notes": "Sea Salt • Citrus • Driftwood",
+  "price": 42,
+  "shade": "#2f5d7a",
+  "status": "Available",
+  "stock": 18,
+  "tag": ""
+ },
+ {
+  "category": "Signature",
+  "id": 7,
+  "name": "Fragrance 07 — Nuit",
+  "notes": "Black Pepper • Leather • Tonka",
+  "price": 65,
+  "shade": "#1a1a2e",
+  "status": "Available",
+  "stock": 10,
+  "tag": "Luxury"
+ },
+ {
+  "category": "Signature",
+  "id": 8,
+  "name": "Fragrance 08 — Fleur",
+  "notes": "Lily • Orange Blossom • Musk",
+  "price": 38,
+  "shade": "#d9a5b3",
+  "status": "Available",
+  "stock": 7,
+  "tag": ""
+ },
+ {
+  "category": "Signature",
+  "id": 9,
+  "name": "Fragrance 09 — Ambre",
+  "notes": "Amber • Honey • Benzoin",
+  "price": 52,
+  "shade": "#8a5a2b",
+  "status": "Available",
+  "stock": 14,
+  "tag": "Best Seller"
+ },
+ {
+  "category": "Signature",
+  "id": 10,
+  "name": "Fragrance 10 — Classic",
+  "notes": "Lavender • Vetiver • Oakmoss",
+  "price": 47,
+  "shade": "#4a4a4a",
+  "status": "Available",
+  "stock": 9,
+  "tag": ""
+ }
+]

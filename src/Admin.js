@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeSections, newSectionId, CustomSectionsAt, AI_ANCHORS } from './CustomSections';
+import { productPhoto } from './previewImages';
 
 const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.com';
 // Admin password: set REACT_APP_ADMIN_PASSWORD in Vercel and
@@ -175,6 +176,12 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
   // preview-only, so nothing is added to a bag from here.
   const [featuredId, setFeaturedId] = useState(null);
   const featured = visible.find(p => p.id === featuredId) || visible[0] || null;
+  // Same photo rule as the live shop: the featured product's own image,
+  // otherwise its approved preview photo (see previewImages.js). The
+  // stored products have no image yet, so reading featured.image
+  // directly showed the old flat shade bottle here while the shop
+  // showed the photo.
+  const featuredPhoto = productPhoto(featured, imgSrc);
   const colors = theme.colors || {};
   // Props for a clickable, editable element. Spreads after className;
   // baseStyle (e.g. the header background colour) is kept, and the
@@ -210,10 +217,10 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
         <div className="fi-scene-grain" />
       </div>
       <div className="fi-topbar" {...pick('topbar')}><span>{theme.topbarText}</span></div>
-      <div className="fi-theme-live-head" {...pick('headerBg', { background: theme.headerBg })}>
-        <span {...pick('menu')}>{theme.menu.map(m => m.label).join('  ')}</span>
-        <span {...pick('logoText')}><span className="fi-mark">FI</span> {theme.logoText}</span>
-        <span>Bag</span>
+      <div className="fi-theme-live-head" {...pick('headerBg', { '--fi-header-bg': theme.headerBg })}>
+        <span className="fi-theme-live-menu" {...pick('menu')}>{theme.menu.map(m => m.label).join('  ')}</span>
+        <span className="fi-theme-live-logo" {...pick('logoText')}><span className="fi-mark">FI</span> <span className="fi-name">{theme.logoText}</span></span>
+        <span className="fi-theme-live-bag">Bag</span>
       </div>
       {aiZone('top')}
       {aiSections('top')}
@@ -228,8 +235,8 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
           <div className="fi-hero-bubble">
             {theme.heroImage ? (
               <img className="fi-hero-bubble-img" src={imgSrc(theme.heroImage)} alt="" />
-            ) : featured && featured.image ? (
-              <img className="fi-hero-bubble-img" src={imgSrc(featured.image)} alt={featured.name} />
+            ) : featured && featuredPhoto ? (
+              <img className="fi-hero-bubble-img" src={featuredPhoto} alt={featured.name} />
             ) : (
               <div className="fi-hero-bottle" style={{ background: featured ? featured.shade : '#111111' }}>
                 <span className="fi-hero-cap" />
@@ -238,19 +245,23 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
             )}
             <span className="fi-hero-bubble-dot fi-hero-bubble-dot-1" aria-hidden="true" />
             <span className="fi-hero-bubble-dot fi-hero-bubble-dot-2" aria-hidden="true" />
+            <span className="fi-hero-bubble-dot fi-hero-bubble-dot-3" aria-hidden="true" />
             {featured && <span className="fi-hero-chip">{featured.name} · ${featured.price}</span>}
           </div>
           {visible.length > 1 && (
             <div className="fi-hero-sats" role="group" aria-label="Choose a fragrance to feature" onClick={e => e.stopPropagation()}>
-              {visible.filter(p => !featured || p.id !== featured.id).slice(0, 4).map(p => (
+              {visible.filter(p => !featured || p.id !== featured.id).slice(0, 4).map(p => {
+                const src = productPhoto(p, imgSrc);
+                return (
                 <button key={p.id} type="button" className="fi-hero-sat" onClick={e => { e.stopPropagation(); setFeaturedId(p.id); }} aria-label={`Feature ${p.name}`} title={p.name}>
-                  {p.image ? (
-                    <img src={imgSrc(p.image)} alt="" />
+                  {src ? (
+                    <img src={src} alt="" />
                   ) : (
                     <span style={{ background: p.shade }}>FI</span>
                   )}
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
           {featured && (
@@ -270,13 +281,15 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
       <section className="fi-best">
         <h2 {...pick('bestHeading')}>{theme.bestHeading}</h2>
         <div className="fi-grid">
-          {best.map(p => (
+          {best.map(p => {
+            const src = productPhoto(p, imgSrc);
+            return (
             <article key={p.id} className="fi-card" {...pick('product')}>
               {editable && onRemoveBest && (
                 <button type="button" className="fi-card-remove" title={`Remove ${p.name} from Best Sellers`} aria-label={`Remove ${p.name} from Best Sellers`} onClick={(e) => { e.stopPropagation(); onRemoveBest(p); }}>✕</button>
               )}
-              {p.image ? (
-                <div className="fi-photo"><img src={imgSrc(p.image)} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
+              {src ? (
+                <div className="fi-photo"><img src={src} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
               ) : (
                 <div className="fi-bottle" style={{ background: p.shade }}><span>FI</span>{p.tag && <em>{p.tag}</em>}</div>
               )}
@@ -284,7 +297,8 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
               <p>{p.notes}</p>
               <div className="fi-row"><strong>${p.price}</strong><button type="button" title="Preview only — does not add to the bag">Add to bag</button></div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </section>
       {aiZone('best')}

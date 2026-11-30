@@ -339,7 +339,16 @@
 .fi-theme-controls { max-width: none !important; }
 .fi-theme-preview-pane { position: sticky; top: 16px; min-width: 0; }
 .fi-theme-live { border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background: #fff; }
-.fi-theme-live-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; background: #fff; border-bottom: 1px solid #e8e0d5; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+/* Preview header: the same floating dark-glass pill as the live
+   storefront header (.fi-header), not the old flat strip. The
+   headerBg value arrives as --fi-header-bg (set inline by the
+   preview) and only tints the glass 20%, so the saved white
+   default can no longer wash it out. */
+.fi-theme-live-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 16px 0; padding: 9px 10px 9px 20px; border-radius: 999px; background: linear-gradient(135deg, rgba(255,250,238,.16), rgba(255,250,238,.055) 46%, rgba(255,250,238,.10)), color-mix(in srgb, var(--fi-header-bg, #0c0906) 20%, transparent); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); border: 1px solid rgba(255,244,214,.18); box-shadow: inset 0 1px 0 rgba(255,252,240,.45), inset 0 -1px 0 rgba(255,252,240,.06), inset 1px 0 0 rgba(255,252,240,.10), 0 24px 60px rgba(0,0,0,.42); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.fi-theme-live-head .fi-theme-live-menu { color: rgba(244,236,221,.62); }
+.fi-theme-live-head .fi-theme-live-logo { display: inline-flex; align-items: center; gap: 10px; }
+.fi-theme-live-head .fi-theme-live-logo .fi-name { color: #f4ecdd; }
+.fi-theme-live-head .fi-theme-live-bag { background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a); color: #171208; font-weight: 800; padding: 8px 16px; border-radius: 999px; letter-spacing: .03em; }
 .fi-theme-live-head .fi-mark { margin: 0; }
 .fi-theme-live .fi-hero-new { grid-template-columns: 1fr; padding: 36px 22px; gap: 20px; }
 .fi-theme-live .fi-hero-copy h1 { font-size: 36px; }

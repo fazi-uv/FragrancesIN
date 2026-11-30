@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { productPhoto } from './previewImages';
 
 // AI sections — the blocks "Add with AI" creates in the Theme editor.
 // They live in the theme (theme.customSections) so Save Theme persists
@@ -71,13 +72,18 @@ function headingStyle(section) {
 // `onRemove` (Theme editor only) hides this product from just this
 // section — it stays in All Products and every other section.
 function ProductCard({ p, imgSrc, onOpen, onAdd, previewOnly, onRemove }) {
+  // Same photo rule as the shop and the Theme editor preview: the
+  // product's own image first, otherwise its approved preview photo
+  // (the stored products have no image yet, so without this the AI
+  // sections showed the old flat shade bottles).
+  const photo = productPhoto(p, imgSrc);
   return (
     <article className="fi-card" onClick={onOpen ? () => onOpen(p) : undefined}>
       {onRemove && (
         <button type="button" className="fi-card-remove" title={`Remove ${p.name} from this section`} aria-label={`Remove ${p.name} from this section`} onClick={(e) => { e.stopPropagation(); onRemove(p); }}>✕</button>
       )}
-      {p.image ? (
-        <div className="fi-photo"><img src={imgSrc(p.image)} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
+      {photo ? (
+        <div className="fi-photo"><img src={photo} alt={p.name} />{p.tag && <em>{p.tag}</em>}</div>
       ) : (
         <div className="fi-bottle" style={{ background: p.shade }}><span>FI</span>{p.tag && <em>{p.tag}</em>}</div>
       )}

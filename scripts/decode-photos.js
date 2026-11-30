@@ -9,6 +9,10 @@ const fs = require('fs');
 const path = require('path');
 
 const files = [
+  ['armani-code.png.b64', 'armani-code.png'],
+  ['chanel-no5.png.b64', 'chanel-no5.png'],
+  ['coco-mademoiselle.png.b64', 'coco-mademoiselle.png'],
+  ['miss-dior.png.b64', 'miss-dior.png'],
   ['beige.webp.b64', 'beige.webp'],
   ['bokeh.jpg.b64', 'bokeh.jpg'],
   ['dark.webp.b64', 'dark.webp'],

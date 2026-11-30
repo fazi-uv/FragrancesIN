@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { products as localProducts } from './data/products';
+import { productPhoto } from './previewImages';
 import Admin from './Admin';
 import { normalizeSections, CustomSectionsAt } from './CustomSections';
 import './App.css';
@@ -82,24 +83,11 @@ function shopImgSrc(image) {
   if (!image) return '';
   return image.startsWith('http') ? image : `${API_URL}${image}`;
 }
-// The approved Liquid Glass preview's photos, one per product id
-// (preview: 1 hero.jpg, 2 oud.webp, 3 dark.webp, 4 sparkle.jpg,
-// 5 spotlight.webp, 6 goldcap.webp, 7 beige.webp, 8 rose.jpg,
-// 9 rosegold.webp, 10 uncapped.webp — copied byte-for-byte into
-// public/images/). A product's own image (set in admin) always wins;
-// otherwise the preview photo for that id is shown, so the shop
-// looks exactly like the preview. New products (id 11+) keep the
-// shade-bottle fallback until the owner adds a picture.
-const PREVIEW_IMAGES = {
-  1: '/images/hero.jpg', 2: '/images/oud.webp', 3: '/images/dark.webp',
-  4: '/images/sparkle.jpg', 5: '/images/spotlight.webp', 6: '/images/goldcap.webp',
-  7: '/images/beige.webp', 8: '/images/rose.jpg', 9: '/images/rosegold.webp',
-  10: '/images/uncapped.webp',
-};
+// Product photos: the product's own image wins, otherwise its
+// approved preview photo (see previewImages.js) — the same rule the
+// Theme editor preview uses, so the editor shows what the shop shows.
 function productImg(p) {
-  if (!p) return '';
-  if (p.image) return shopImgSrc(p.image);
-  return PREVIEW_IMAGES[p.id] || '';
+  return productPhoto(p, shopImgSrc);
 }
 // Starter collections, used until the backend answers — the admin
 // can rename, add or delete collections, and products carry a
