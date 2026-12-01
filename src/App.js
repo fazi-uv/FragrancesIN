@@ -515,7 +515,7 @@ export default function App() {
       });
     }, 4000);
     return () => clearInterval(t);
-  }, [visibleIds, theme.heroImage, heroHover, featuredId]);
+  }, [visibleIds, visible.length, theme.heroImage, heroHover, featuredId]);
   // Perfume-spray sound: a short, quiet filtered-noise burst
   // synthesised with WebAudio — no audio file. The context is created
   // lazily on the first click, so it only ever plays as a result of a
