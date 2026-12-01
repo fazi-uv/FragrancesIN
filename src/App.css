@@ -91,12 +91,14 @@
 .fi-header.fi-nav-collapsed .fi-nav { position: absolute; visibility: hidden; pointer-events: none; }
 .fi-header.fi-nav-collapsed .fi-menu-btn { display: block; }
 .fi-header.fi-nav-collapsed .fi-cart-btn { display: none; }
+.fi-header.fi-nav-collapsed .fi-header-track { display: none; }
 @media (max-width: 640px) {
   /* Mobile header: only the centred logo in front. The hamburger
      button and its slide-down menu are gone on phones — navigation
      lives in the bottom glass menu only. Bag is hidden here too. */
   .fi-menu-btn { display: none !important; }
   .fi-cart-btn { display: none; }
+  .fi-header-track { display: none; }
   .fi-cart-text { display: none; }
   .fi-mobile-menu { display: none !important; }
 }
@@ -628,6 +630,10 @@
   transition: .25s;
 }
 .fi-nav a:hover { color: #f4ecdd; background: rgba(255,250,238,.10); }
+/* Desktop header Track Your Order — between the centred logo and the
+   Bag, styled exactly like the other header menu items (.fi-nav a). */
+.fi-header-track { flex: none; color: rgba(244,236,221,.62); font-size: .82rem; font-weight: 600; letter-spacing: .04em; text-decoration: none; padding: 9px 13px; border-radius: 999px; transition: .25s; white-space: nowrap; }
+.fi-header-track:hover { color: #f4ecdd; background: rgba(255,250,238,.10); }
 /* Brand: gold-ringed FI monogram + serif wordmark + gold subline,
    exactly like the preview's .brand. */
 .fi-mark {

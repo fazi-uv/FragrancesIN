@@ -468,6 +468,10 @@ export default function App() {
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => { setCartOpen(false); setMenuOpen(o => !o); }}><span /><span /><span /></button>
         <nav ref={navRef} className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
         <button type="button" ref={logoRef} className="fi-logo" onClick={goHome} aria-label="Fragrances In — go to home page"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}<span className="fi-name-sub">LUXURY SCENTS</span></span></button>
+        {/* Desktop header Track Your Order — sits between the centred
+            logo and the Bag, styled like the other header menu items.
+            Hidden on mobile / collapsed header via CSS. */}
+        <a className="fi-header-track" href="#track">Track Your Order</a>
         <button className="fi-cart-btn" onClick={() => { setMenuOpen(false); setCartOpen(!cartOpen); }} aria-label="Your bag">
           <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
           <span className="fi-cart-text">Bag ({count}) — ${total}</span>
