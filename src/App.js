@@ -119,6 +119,15 @@ export default function App() {
   // while the next one fades in — same 220ms swap timing as the preview.
   const [bubbleImg, setBubbleImg] = useState(() => productImg(localProducts[0]));
   const [bubbleSwap, setBubbleSwap] = useState(false);
+  // Hero auto-slide: advance the featured fragrance every 4s (see the
+  // effect below). A manual satellite tap resets the timer because the
+  // effect re-runs whenever featuredId changes.
+  const [heroHover, setHeroHover] = useState(false);
+  // Click spray: golden mist bursts at the cursor + a soft spray sound.
+  const [sprays, setSprays] = useState([]);
+  const sprayIdRef = useRef(0);
+  const sprayTimersRef = useRef([]);
+  const sprayAudioRef = useRef(null);
   const headerRef = useRef(null);
   const navRef = useRef(null);
   const logoRef = useRef(null);
@@ -398,6 +407,9 @@ export default function App() {
   const total = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
   const count = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
   const featuredImg = featured ? productImg(featured) : '';
+  const visibleIds = visible.map(p => p.id).join(',');
+  const visibleIdsRef = useRef('');
+  visibleIdsRef.current = visibleIds;
   useEffect(() => {
     if (theme.heroImage) return;
     if (!featuredImg || bubbleImg === featuredImg) return;
@@ -405,6 +417,65 @@ export default function App() {
     const t = setTimeout(() => { setBubbleImg(featuredImg); setBubbleSwap(false); }, 220);
     return () => clearTimeout(t);
   }, [featuredImg, theme.heroImage, bubbleImg]);
+  // Hero auto-slide (4s, gentle): step to the next visible fragrance
+  // and let the existing bubble swap transition animate it. A manual
+  // satellite tap resets the timer (featuredId is a dependency), a
+  // custom hero image pauses it (same early return as the swap
+  // effect), and hovering the hero visual pauses it too.
+  useEffect(() => {
+    if (theme.heroImage || visible.length < 2 || heroHover) return;
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => {
+      setFeaturedId(cur => {
+        const ids = visibleIdsRef.current ? visibleIdsRef.current.split(',').map(Number) : [];
+        if (ids.length < 2) return cur;
+        const i = cur == null ? 0 : ids.indexOf(cur);
+        return ids[(i + 1) % ids.length];
+      });
+    }, 4000);
+    return () => clearInterval(t);
+  }, [visibleIds, theme.heroImage, heroHover, featuredId]);
+  // Perfume-spray sound: a short, quiet filtered-noise burst
+  // synthesised with WebAudio — no audio file. The context is created
+  // lazily on the first click, so it only ever plays as a result of a
+  // user gesture.
+  const playSpraySound = () => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = sprayAudioRef.current || (sprayAudioRef.current = new AC());
+      if (ctx.state === 'suspended') void ctx.resume();
+      const dur = 0.28;
+      const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 5200;
+      filter.Q.value = 0.8;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+    } catch (err) { /* spray stays silent — the mist still shows */ }
+  };
+  // Click spray: a golden mist burst at the cursor on any click on
+  // the storefront. The mist element is pointer-events:none and
+  // removes itself after its animation, so it can never block a click.
+  const handleSpray = (e) => {
+    playSpraySound();
+    const id = ++sprayIdRef.current;
+    setSprays(s => [...s.slice(-5), { id, x: e.clientX, y: e.clientY }]);
+    const t = setTimeout(() => setSprays(s => s.filter(p => p.id !== id)), 950);
+    sprayTimersRef.current.push(t);
+  };
+  useEffect(() => () => { sprayTimersRef.current.forEach(clearTimeout); }, []);
   // Bag count bump (preview .bag-count.bump, .45s).
   useEffect(() => {
     const el = cartCountRef.current;
@@ -464,7 +535,10 @@ export default function App() {
   };
 
   return (
-    <div className="fi" id="top" style={{ '--fi-primary': theme.colors.primary, '--fi-cream': theme.colors.cream, '--fi-gold': theme.colors.gold, '--fi-button': theme.colors.button }}>
+    <div className="fi" id="top" onClick={handleSpray} style={{ '--fi-primary': theme.colors.primary, '--fi-cream': theme.colors.cream, '--fi-gold': theme.colors.gold, '--fi-button': theme.colors.button }}>
+      <div className="fi-spray-layer" aria-hidden="true">
+        {sprays.map(s => <span key={s.id} className="fi-spray" style={{ left: s.x, top: s.y }} />)}
+      </div>
       <div className="fi-scene" aria-hidden="true">
         <div className="fi-scene-photo" style={{ backgroundImage: 'url(/images/hero.jpg)' }} />
         <div className="fi-scene-glow fi-scene-glow-a" />
@@ -472,7 +546,7 @@ export default function App() {
         <div className="fi-scene-veil" />
         <div className="fi-scene-grain" />
       </div>
-      <div className="fi-topbar"><span>{theme.topbarText}</span></div>
+      <div className="fi-topbar"><div className="fi-topbar-track">{Array.from({ length: 12 }).map((_, i) => (<span key={i} aria-hidden={i > 0}>{theme.topbarText}</span>))}</div></div>
       <header ref={headerRef} className={`fi-header${navCollapsed ? ' fi-nav-collapsed' : ''}`} style={{ '--fi-header-bg': theme.headerBg }}>
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => { setCartOpen(false); setMenuOpen(o => !o); }}><span /><span /><span /></button>
         <nav ref={navRef} className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
@@ -750,7 +824,7 @@ export default function App() {
           <p className="fi-sub">{theme.heroSubtext}</p>
           <a className="fi-cta" href="#shop">{theme.heroButtonText}</a>
         </div>
-        <div className="fi-hero-visual">
+        <div className="fi-hero-visual" onMouseEnter={() => setHeroHover(true)} onMouseLeave={() => setHeroHover(false)}>
           <div className="fi-hero-stage">
             <div className={`fi-hero-bubble${bubbleSwap ? ' fi-swap' : ''}`}>
               {theme.heroImage ? (

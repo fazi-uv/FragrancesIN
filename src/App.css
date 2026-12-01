@@ -38,7 +38,7 @@
 .fi-card { transition: transform .3s ease, border-color .3s ease; }
 .fi-card:hover { transform: translateY(-5px); }
 .fi-row button, .fi-cta, .fi-cart-btn { transition: .25s; }
-@media (prefers-reduced-motion: reduce) { .fi-hero *, .fi-card, .fi-cart, .fi-hero-bubble, .fi-hero-bubble-dot, .fi-scene-glow, .fi-cart-count { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fi-hero *, .fi-card, .fi-cart, .fi-hero-bubble, .fi-hero-bubble-dot, .fi-scene-glow, .fi-cart-count { animation: none; transition: none; } .fi-topbar-track { animation: none; } .fi-spray { display: none; } }
 @media (max-width: 640px) { .fi-hero h1 { font-size: 38px; } .fi-header { padding: 12px 14px; } .fi-nav { display: none; } .fi-cart-btn { padding: 8px 12px; font-size: 13px; } .fi-mark { width: 32px; height: 32px; margin-right: 6px; } .fi-name { font-size: 12px; letter-spacing: .18em; } }
 
 /* Admin panel */
@@ -598,6 +598,60 @@
   -webkit-backdrop-filter: blur(12px) saturate(1.3);
   backdrop-filter: blur(12px) saturate(1.3);
   border-bottom: 1px solid rgba(255,255,255,.08);
+  overflow: hidden;
+  justify-content: flex-start;
+  padding: 8px 0;
+}
+/* Announcement ticker: the text repeats and scrolls gently left,
+   looping seamlessly — the track holds 12 identical copies, so a
+   -50% shift is exactly 6 copies and the loop has no jump. Slow and
+   quiet, not flashy; the gold dot separates each repeat. */
+.fi-topbar-track {
+  display: flex;
+  flex: none;
+  width: max-content;
+  white-space: nowrap;
+  animation: fi-topbar-marquee 36s linear infinite;
+}
+.fi-topbar-track span { flex: none; padding: 0 28px; }
+.fi-topbar-track span::after {
+  content: "•";
+  margin-left: 56px;
+  color: var(--fi-gold, #c9a86a);
+}
+@keyframes fi-topbar-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+/* Click spray: golden perfume mist burst at the cursor. The layer is
+   fixed, pointer-events:none and never affects layout; each burst
+   removes itself after its animation (see App.js). */
+.fi-spray-layer { position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden; }
+.fi-spray {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(243,223,174,.6), rgba(201,163,92,.22) 42%, rgba(201,163,92,0) 68%);
+  animation: fi-spray-burst .9s ease-out forwards;
+}
+.fi-spray::before {
+  content: "";
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  border: 1px solid rgba(243,223,174,.5);
+  animation: fi-spray-ring .9s ease-out forwards;
+}
+@keyframes fi-spray-burst {
+  from { transform: scale(.25); opacity: .95; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+@keyframes fi-spray-ring {
+  from { transform: scale(.4); opacity: .8; }
+  to { transform: scale(1.8); opacity: 0; }
 }
 
 /* ---- Floating glass pill nav (preview .nav) — dark glass, not
@@ -663,6 +717,16 @@
   letter-spacing: .42em;
   color: #ecd096;
   margin-top: 3px;
+}
+/* Desktop header lockup: the FI circle and the wordmark centred on
+   each other. The button becomes a flex row, so the 42px circle sits
+   on the same optical centre as the two-line wordmark — the circle a
+   touch lower, "FRAGRANCES IN" a touch higher than the old baseline
+   alignment, with the subline following the wordmark. Desktop only
+   (min-width: 641px): mobile keeps its existing rules, untouched. */
+@media (min-width: 641px) {
+  .fi-logo { display: inline-flex; align-items: center; }
+  .fi-logo .fi-mark { flex: none; }
 }
 /* Gold bag button (preview .bag-btn) with the ink count badge. */
 .fi-cart-btn {
