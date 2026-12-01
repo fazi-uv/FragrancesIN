@@ -42,6 +42,7 @@ const DEFAULT_THEME = {
     { label: 'Shop', href: '#shop' },
     { label: 'Collection', href: '#collection' },
     { label: 'About', href: '#about' },
+    { label: 'Track Your Order', href: '#track' },
     { label: 'Contact Us', href: '#contact' },
   ],
 };
@@ -131,6 +132,16 @@ export default function App() {
   const [verify, setVerify] = useState(window.location.hash === '#verify');
   const [checkoutPage, setCheckoutPage] = useState(window.location.hash === '#checkout');
   const [contactPage, setContactPage] = useState(window.location.hash === '#contact');
+  // Track Your Order (#track) — live USPS tracking on the shop itself.
+  // The number can be prefilled from the admin ("View tracking") via
+  // #track?number=…; the lookup then runs automatically.
+  const [trackPage, setTrackPage] = useState(window.location.hash === '#track' || window.location.hash.startsWith('#track?'));
+  const [trackInput, setTrackInput] = useState('');
+  const [trackResult, setTrackResult] = useState(null);
+  const [trackErr, setTrackErr] = useState('');
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackNotConfigured, setTrackNotConfigured] = useState(false);
+  const trackAutoRef = useRef('');
   // Contact Us AI agent — chat state. The chat is a large inline panel
   // on the Contact Us page (#contact) only, always visible — no floating
   // button. The greeting is seeded so the panel is never empty.
@@ -175,8 +186,10 @@ export default function App() {
       setVerify(window.location.hash === '#verify');
       setCheckoutPage(window.location.hash === '#checkout');
       setContactPage(window.location.hash === '#contact');
+      setTrackPage(window.location.hash === '#track' || window.location.hash.startsWith('#track?'));
       if (window.location.hash === '#checkout') setPlacedOrder(null);
       if (window.location.hash !== '#verify') setVerifyResult(null);
+      if (!window.location.hash.startsWith('#track')) { setTrackResult(null); setTrackErr(''); setTrackNotConfigured(false); trackAutoRef.current = ''; }
       const m = window.location.hash.match(/^#product-(\d+)$/);
       setDetailId(m ? Number(m[1]) : null);
       setDetailQty(1);
@@ -262,6 +275,52 @@ export default function App() {
     if (found && found.status !== 'Disabled') setVerifyResult({ status: 'ok', product: found });
     else setVerifyResult({ status: 'bad', message: found ? 'This code belongs to a product that is no longer available.' : 'Code not found — this is not an authentic Fragrances In product.' });
   };
+
+  // Track Your Order — live tracking on the shop itself, via
+  // GET /api/track/:number on the backend (17TRACK, see
+  // server/track17.js). If tracking is not set up yet (no key in
+  // Render) the backend answers 503 with configured: false and the
+  // official USPS link, so the customer still gets a working way
+  // to check their parcel.
+  const doTrack = async (num) => {
+    const number = String(num ?? trackInput).trim();
+    if (!number) { setTrackErr('Please enter a USPS tracking number.'); return; }
+    setTrackLoading(true);
+    setTrackErr('');
+    setTrackResult(null);
+    setTrackNotConfigured(false);
+    try {
+      const r = await fetch(`${API_URL}/api/track/${encodeURIComponent(number)}`);
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if (data.configured === false) setTrackNotConfigured(true);
+        setTrackErr(data.error || 'Could not check tracking just now.');
+        if (data.uspsUrl) setTrackResult({ uspsUrl: data.uspsUrl, trackingNumber: data.trackingNumber || number });
+        return;
+      }
+      setTrackResult(data);
+    } catch {
+      setTrackErr('Could not reach the shop backend — please try again in a minute, or check on the USPS site.');
+      setTrackResult({ uspsUrl: `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(number)}`, trackingNumber: number });
+    } finally {
+      setTrackLoading(false);
+    }
+  };
+
+  // A prefilled number in the hash (#track?number=…) — e.g. the
+  // admin's "View tracking" link — runs the lookup automatically,
+  // once per number.
+  useEffect(() => {
+    if (!trackPage) return;
+    const m = window.location.hash.match(/number=([A-Za-z0-9]+)/);
+    const n = m ? m[1] : '';
+    if (n && trackAutoRef.current !== n) {
+      trackAutoRef.current = n;
+      setTrackInput(n);
+      doTrack(n);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trackPage]);
 
   const doSubscribe = (e) => {
     e.preventDefault();
@@ -493,11 +552,47 @@ export default function App() {
         </section>
       )}
 
+      {!detail && trackPage && (
+        <section className="fi-verify fi-track">
+          <p className="fi-eyebrow">USPS · LIVE TRACKING</p>
+          <h1>Track Your Order</h1>
+          <p>Enter the USPS tracking number from your order to see where your parcel is — right here on the shop, no need to visit another site.</p>
+          <form className="fi-verify-form" onSubmit={e => { e.preventDefault(); doTrack(); }}>
+            <input placeholder="USPS tracking number, e.g. 9400…" value={trackInput} onChange={e => setTrackInput(e.target.value)} autoFocus aria-label="USPS tracking number" />
+            <button type="submit" disabled={trackLoading}>{trackLoading ? 'Checking…' : 'Track'}</button>
+          </form>
+          {trackErr && <p className="fi-track-err">{trackErr}</p>}
+          {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — the shop is connecting its free 17TRACK account. Until then you can still check your parcel on the official USPS site below.</p>}
+          {trackResult && trackResult.status && (
+            <div className="fi-track-result">
+              <p className="fi-track-status"><strong>{trackResult.status}</strong></p>
+              <p>Tracking number: <strong>{trackResult.trackingNumber}</strong> · Courier: USPS</p>
+              {trackResult.expectedDelivery && <p>Expected delivery: <strong>{trackResult.expectedDelivery}</strong></p>}
+              {trackResult.pendingSync && <p>Just registered with the carrier — the latest info is being fetched, so check again in a few minutes if nothing shows yet.</p>}
+              {trackResult.events && trackResult.events.length > 0 && (
+                <ul className="fi-track-events">
+                  {trackResult.events.map((ev, i) => (
+                    <li key={i}>
+                      <span>{[ev.date, ev.time].filter(Boolean).join(' · ')}{ev.place ? ` — ${ev.place}` : ''}</span>
+                      <strong>{ev.description}</strong>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {trackResult && trackResult.uspsUrl && (
+            <p className="fi-track-link"><a href={trackResult.uspsUrl} target="_blank" rel="noreferrer">Check on the official USPS site →</a></p>
+          )}
+        </section>
+      )}
+
       {!detail && contactPage && (
         <section className="fi-verify">
           <p className="fi-eyebrow">GET IN TOUCH</p>
           <h1>Contact Us</h1>
           <p>Have a question about a fragrance or your order? Chat with our assistant — ask about a fragrance, price, delivery, Cash on Delivery or authenticity.</p>
+          <p>Waiting on a parcel? <a href="#track">Track Your Order →</a></p>
           {/* Contact Us AI agent — large inline chat panel, the main
               Contact Us experience. Contact Us page only; nowhere else
               on the site. The old form is gone; "End chat" sends one
@@ -595,7 +690,7 @@ export default function App() {
         </section>
       )}
 
-      {!detail && !verify && !checkoutPage && !contactPage && (<>
+      {!detail && !verify && !checkoutPage && !contactPage && !trackPage && (<>
       <CustomSectionsAt sections={theme.customSections} after="top" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
       <section className="fi-hero fi-hero-new">
         <div className="fi-hero-copy">
@@ -798,7 +893,7 @@ export default function App() {
           <nav className="fi-footer-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
           <div className="fi-footer-social"><span aria-label="Instagram">IG</span><span aria-label="Pinterest">P</span><span aria-label="X">X</span></div>
         </div>
-        <div className="fi-footer-bottom"><span>{theme.footerText}</span><span>Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
+        <div className="fi-footer-bottom"><span>{theme.footerText}</span><span><a href="#track">Track Your Order</a> &nbsp;|&nbsp; Privacy Policy &nbsp;|&nbsp; Terms of Service</span></div>
       </footer>
       {/* Mobile bottom glass menu — first four menu links + Bag.
           The top header stays clean (centred logo only); on phones

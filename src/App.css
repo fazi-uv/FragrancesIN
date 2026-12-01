@@ -1211,6 +1211,29 @@
 .fi-verify-bad { background: rgba(176,0,32,.25); border: 1px solid rgba(245,163,163,.5); color: #f0b1a1; }
 .fi-verify-result p { color: inherit; }
 
+/* ---- Track Your Order page (live USPS tracking) ---- */
+.fi-track-err { color: #f0b1a1; margin-top: 16px; }
+.fi-track-note { color: rgba(244,236,221,.75); margin-top: 12px; }
+.fi-track-result { margin-top: 24px; padding: 18px; border-radius: 12px; text-align: left; background: rgba(201,168,106,.12); border: 1px solid rgba(201,168,106,.45); color: #f4ecdd; }
+.fi-track-result p { color: inherit; margin: 4px 0; }
+.fi-track-status { font-size: 20px; }
+.fi-track-events { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 0; }
+.fi-track-events li { display: grid; gap: 2px; border-top: 1px solid rgba(255,244,214,.14); padding: 10px 0 2px; }
+.fi-track-events li span { color: rgba(244,236,221,.55); font-size: 13px; }
+.fi-track-link { margin-top: 18px; }
+.fi-track-link a, .fi-footer-bottom a { color: #ecd096; }
+.fi-verify > p a { color: #ecd096; }
+
+/* ---- Admin order card: USPS tracking row ---- */
+.fi-ord-track { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,244,214,.14); }
+.fi-ord-track label { color: rgba(244,236,221,.7); font-size: 13px; }
+.fi-ord-track input { flex: 1; min-width: 180px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,244,214,.2); background: rgba(10,8,5,.35); color: #f4ecdd; }
+.fi-ord-track input::placeholder { color: rgba(244,236,221,.38); }
+.fi-ord-track input:focus { border-color: #ecd096; outline: none; }
+.fi-ord-track button { padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,244,214,.25); background: rgba(255,250,238,.07); color: #f4ecdd; cursor: pointer; font-size: 14px; }
+.fi-ord-track button:disabled { opacity: .45; cursor: default; }
+.fi-ord-track a { color: #ecd096; font-size: 14px; }
+
 /* ---- Checkout page: heading on the dark backdrop, cards in glass ---- */
 .fi-checkout-page h1 { color: #f4ecdd; }
 .fi-checkout-page > .fi-co-sub { color: rgba(244,236,221,.62); }

@@ -64,7 +64,11 @@ function normCollection(c) {
 const ORDER_STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
 function normOrder(o) {
   const status = o && typeof o.status === 'string' ? o.status : '';
-  return { ...o, status: ORDER_STATUSES.includes(status) ? status : 'Pending' };
+  // Tracking: courier is USPS for now; the number is whatever the
+  // admin pasted when shipping (empty until then). Orders saved
+  // before tracking existed simply have no number.
+  const trackingNumber = o && typeof o.trackingNumber === 'string' ? o.trackingNumber.trim().slice(0, 40) : '';
+  return { ...o, status: ORDER_STATUSES.includes(status) ? status : 'Pending', trackingNumber, courier: trackingNumber ? 'USPS' : (o && typeof o.courier === 'string' ? o.courier : '') };
 }
 
 // Seeded collections — created the first time collections are read,
@@ -491,6 +495,12 @@ async function addOrder({ items, total, customer }) {
 async function updateOrder(id, patch) {
   if (patch && patch.status !== undefined && !ORDER_STATUSES.includes(patch.status)) {
     throw new Error(`Invalid status — use one of: ${ORDER_STATUSES.join(', ')}`);
+  }
+  if (patch && patch.trackingNumber !== undefined && (typeof patch.trackingNumber !== 'string' || patch.trackingNumber.trim().length > 40)) {
+    throw new Error('Invalid tracking number — it must be a short text value');
+  }
+  if (patch && patch.courier !== undefined && patch.courier !== 'USPS') {
+    throw new Error('Invalid courier — only USPS is supported for now');
   }
   if (!isMongo()) {
     const orders = readJson(ORDERS_FILE, []);

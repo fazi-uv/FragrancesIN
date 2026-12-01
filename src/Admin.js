@@ -377,6 +377,10 @@ export default function Admin({ onBack }) {
   const [colImgSaving, setColImgSaving] = useState({});
   const [colAssigning, setColAssigning] = useState([]);
   const [orders, setOrders] = useState([]);
+  // USPS tracking number typed per order (courier is USPS for now).
+  // The draft only becomes the saved number when Save is pressed.
+  const [trackDraft, setTrackDraft] = useState({});
+  const [trackSaving, setTrackSaving] = useState({});
   const [orderStatusFilter, setOrderStatusFilter] = useState('All');
   const [orderSearch, setOrderSearch] = useState('');
   const [orderSort, setOrderSort] = useState('Newest');
@@ -517,6 +521,34 @@ export default function Admin({ onBack }) {
     if (st === 'Cancelled' || st === 'Delivered') return;
     if (!window.confirm(`Cancel Order ${orderCode(order)}?`)) return;
     updateOrderStatus(order, 'Cancelled');
+  };
+
+  // Save a USPS tracking number on an order — the admin pastes the
+  // tracking ID from the shipment, and the customer then tracks it
+  // live on the #track page. Same optimistic-update + rollback
+  // pattern as the status change above.
+  const saveTracking = async (order) => {
+    const value = String(trackDraft[order.id] ?? order.trackingNumber ?? '').trim();
+    if (value === (order.trackingNumber || '')) return;
+    setTrackSaving(s => ({ ...s, [order.id]: true }));
+    setOrders(list => list.map(o => (o.id === order.id ? { ...o, trackingNumber: value, courier: value ? 'USPS' : '' } : o)));
+    try {
+      const res = await fetch(`${API_URL}/api/orders/${order.id}`, {
+        method: 'PUT',
+        headers: { ...headers(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trackingNumber: value }),
+      });
+      if (!res.ok) throw new Error('save failed');
+      const updated = await res.json();
+      setOrders(list => list.map(o => (o.id === order.id ? { ...o, trackingNumber: updated.trackingNumber || '', courier: updated.courier || '' } : o)));
+      setTrackDraft(d => ({ ...d, [order.id]: updated.trackingNumber || '' }));
+      setMsg(`Tracking number saved for order ${orderCode(order)}.`);
+    } catch {
+      setOrders(list => list.map(o => (o.id === order.id ? { ...o, trackingNumber: order.trackingNumber || '', courier: order.courier || '' } : o)));
+      setMsg('Could not save the tracking number. Try again.');
+    } finally {
+      setTrackSaving(s => ({ ...s, [order.id]: false }));
+    }
   };
 
   // Download the currently shown orders as a CSV file.
@@ -1657,6 +1689,15 @@ export default function Admin({ onBack }) {
                           <button onClick={() => printInvoice(o)}>Invoice</button>
                           <button className="fi-ord-cancel" disabled={!canCancel} onClick={() => cancelOrder(o)}>Cancel Order</button>
                         </div>
+                      </div>
+                      {/* USPS tracking — paste the tracking ID from the
+                          shipment; the customer then tracks it live on
+                          the shop's Track Your Order page (#track). */}
+                      <div className="fi-ord-track">
+                        <label htmlFor={`track-${o.id}`}>USPS tracking</label>
+                        <input id={`track-${o.id}`} placeholder="Paste USPS tracking number" value={trackDraft[o.id] ?? o.trackingNumber ?? ''} onChange={e => setTrackDraft(d => ({ ...d, [o.id]: e.target.value }))} aria-label={`USPS tracking number for order ${orderCode(o)}`} />
+                        <button disabled={!!trackSaving[o.id] || String(trackDraft[o.id] ?? o.trackingNumber ?? '').trim() === (o.trackingNumber || '')} onClick={() => saveTracking(o)}>{trackSaving[o.id] ? 'Saving…' : 'Save tracking'}</button>
+                        {o.trackingNumber ? <a href={`#track?number=${encodeURIComponent(o.trackingNumber)}`}>View tracking →</a> : null}
                       </div>
                     </li>
                   );

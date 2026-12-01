@@ -15,6 +15,7 @@ const { sendResetEmail, sendContactEmail, sendAiChatSummary, isConfigured } = re
 const { sendAdminOrderNotification } = require('./resend');
 const { generateSection } = require('./ai-generate');
 const { answerChat } = require('./contact-ai');
+const tracking = require('./track17');
 const store = require('./db');
 
 const app = express();
@@ -274,18 +275,60 @@ app.get('/api/orders', requireAdmin, async (req, res) => {
 
 // Update an order's status — admin-only. Validates against the four
 // statuses; anything else is a 400. Persists in MongoDB or in the
-// JSON file, exactly like the rest of the order.
+// JSON file, exactly like the rest of the order. A tracking number
+// (USPS, courier fixed to USPS for now) can be saved the same way —
+// the admin pastes the tracking ID from the shipment, and the
+// customer then tracks it live on the #track page.
 app.put('/api/orders/:id', requireAdmin, async (req, res) => {
-  const { status } = req.body || {};
-  if (!status || !store.ORDER_STATUSES.includes(status)) {
-    return res.status(400).json({ error: 'status must be one of: Pending, Processing, Shipped, Delivered, Cancelled' });
+  const { status, trackingNumber, courier } = req.body || {};
+  const patch = {};
+  if (status !== undefined) {
+    if (!store.ORDER_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'status must be one of: Pending, Processing, Shipped, Delivered, Cancelled' });
+    }
+    patch.status = status;
+  }
+  if (trackingNumber !== undefined) {
+    if (typeof trackingNumber !== 'string' || trackingNumber.trim().length > 40) {
+      return res.status(400).json({ error: 'trackingNumber must be a short text value' });
+    }
+    patch.trackingNumber = trackingNumber.trim();
+    patch.courier = 'USPS';
+  }
+  if (courier !== undefined && courier !== 'USPS') {
+    return res.status(400).json({ error: 'courier must be USPS for now' });
+  }
+  if (!Object.keys(patch).length) {
+    return res.status(400).json({ error: 'Nothing to update — send status or trackingNumber' });
   }
   try {
-    const updated = await store.updateOrder(req.params.id, { status });
+    const updated = await store.updateOrder(req.params.id, patch);
     if (!updated) return res.status(404).json({ error: 'Order not found' });
     res.json(updated);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// Live tracking via 17TRACK — public, so a customer can check
+// their parcel on the shop itself (#track). With no 17TRACK key set
+// in Render the endpoint answers 503 with configured: false and the
+// official USPS tracking link, so the front end can fall back
+// gracefully instead of breaking. Never returns or accepts a key
+// or secret.
+app.get('/api/track/:number', async (req, res) => {
+  try {
+    const result = await tracking.track(req.params.number);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    const status = err.status || 500;
+    res.status(status).json({
+      ok: false,
+      configured: err.configured !== undefined ? err.configured : tracking.isConfigured(),
+      error: err.message || 'Could not check tracking just now.',
+      trackingNumber: err.trackingNumber || tracking.cleanNumber(req.params.number) || '',
+      uspsUrl: err.uspsUrl || (tracking.cleanNumber(req.params.number) ? tracking.uspsTrackingUrl(tracking.cleanNumber(req.params.number)) : ''),
+    });
   }
 });
 
