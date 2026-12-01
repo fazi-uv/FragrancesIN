@@ -471,7 +471,7 @@ export default function App() {
         {/* Desktop header Track Your Order — sits between the centred
             logo and the Bag, styled like the other header menu items.
             Hidden on mobile / collapsed header via CSS. */}
-        <a className="fi-header-track" href="#track">Track Your Order</a>
+        <a className="fi-header-track" href="#track">Track</a>
         <button className="fi-cart-btn" onClick={() => { setMenuOpen(false); setCartOpen(!cartOpen); }} aria-label="Your bag">
           <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
           <span className="fi-cart-text">Bag ({count}) — ${total}</span>
