@@ -52,7 +52,8 @@
 .fi-admin-list li { padding: 10px 0; border-bottom: 1px solid #eee; }
 .fi-admin-list button { padding: 4px 10px; margin-left: 8px; }
 .fi-admin-msg { background: #f5f0e6; padding: 10px 14px; border-radius: 8px; }
-.fi-admin-back { background: none !important; color: #111 !important; padding: 0 !important; text-decoration: underline; }
+.fi-admin-back { display: inline-flex; align-items: center; gap: 8px; background: none !important; border: none !important; color: #111 !important; padding: 0 !important; text-decoration: none !important; cursor: pointer; font: inherit; font-size: 14px; letter-spacing: .04em; }
+.fi-admin-back:hover { opacity: .8; }
 
 /* Professional admin panel */
 .fi-admin { max-width: 860px; }
@@ -1227,7 +1228,7 @@
 .fi-detail-price { color: #ecd096; font-family: "Cormorant Garamond", Georgia, serif; }
 .fi-detail-desc { color: rgba(244,236,221,.62); }
 .fi-detail .fi-note { color: rgba(244,236,221,.38); }
-.fi-detail .fi-admin-back { color: #ecd096 !important; }
+.fi-detail .fi-admin-back { color: #ecd096 !important; margin-bottom: 16px; }
 .fi-detail .fi-qty button { background: rgba(255,250,238,.08); border: 1px solid rgba(255,244,214,.18); color: #f4ecdd; }
 .fi-detail .fi-qty span { color: #f4ecdd; }
 .fi-detail .fi-checkout {
@@ -1278,7 +1279,8 @@
 .fi-track-events li { display: grid; gap: 2px; border-top: 1px solid rgba(255,244,214,.14); padding: 10px 0 2px; }
 .fi-track-events li span { color: rgba(244,236,221,.55); font-size: 13px; }
 .fi-track-link { margin-top: 18px; }
-.fi-track-link a, .fi-footer-bottom a { color: #ecd096; }
+.fi-track-link a { color: #ecd096; }
+.fi-footer-bottom a { color: inherit; text-decoration: none; }
 /* ---- Mobile-only Track Your Order on the Contact Us page ----
    Compact section below the AI chat, shown on mobile widths only
    (max-width 767px). Desktop keeps the full #track page; this box

@@ -574,7 +574,7 @@ export default function App() {
 
       {detail && (
         <section className="fi-detail">
-          <button className="fi-admin-back" onClick={closeProduct}>← Back to the collection</button>
+          <button className="fi-admin-back" onClick={closeProduct}><span aria-hidden="true">←</span> Back to the collection</button>
           <div className="fi-detail-grid">
             {productImg(detail) ? (
               <img className="fi-detail-img" src={productImg(detail)} alt={detail.name} />

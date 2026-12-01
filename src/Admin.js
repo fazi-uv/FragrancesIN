@@ -1003,8 +1003,8 @@ export default function Admin({ onBack }) {
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setForgotMsg(d.error || 'Could not send the reset link.'); return; }
-      if (d.emailSent) setForgotMsg(`Reset link sent to ${ADMIN_EMAIL} — check your inbox. The link works for 1 hour.`);
-      else if (d.emailPending) setForgotMsg(`Reset link is being sent to ${ADMIN_EMAIL} — check your inbox in a minute. The link works for 1 hour.`);
+      if (d.emailSent) setForgotMsg(`Reset link sent to ${ADMIN_EMAIL} — check your inbox. The link works for 15 minutes.`);
+      else if (d.emailPending) setForgotMsg(`Reset link is being sent to ${ADMIN_EMAIL} — check your inbox in a minute. The link works for 15 minutes.`);
       else setForgotMsg(`Reset link could not be sent: ${d.reason || 'email is not configured on the server'}. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and ORDER_EMAIL_TO in Render, then try again. No reset email was sent.`);
     } catch { setForgotMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
@@ -1494,7 +1494,7 @@ export default function Admin({ onBack }) {
           <h1>Fragrances In — Admin</h1>
           {resetToken ? (
             <div>
-              <p>Reset your admin password. The link works for 1 hour and can only be used once.</p>
+              <p>Reset your admin password. The link works for 15 minutes and can only be used once.</p>
               <form onSubmit={doReset} className="fi-admin-form">
                 <PwField placeholder="New password (at least 6 characters)" label="New password" value={resetForm.next} onChange={e => setResetForm({ ...resetForm, next: e.target.value })} autoComplete="new-password" autoFocus />
                 <PwField placeholder="Confirm new password" label="Confirm new password" value={resetForm.confirm} onChange={e => setResetForm({ ...resetForm, confirm: e.target.value })} autoComplete="new-password" />
@@ -2050,7 +2050,7 @@ export default function Admin({ onBack }) {
             </form>
             {pwMsg && <p className="fi-admin-msg">{pwMsg}</p>}
             <h2>Forgot password?</h2>
-            <p>Send yourself a password reset link by email — no current password needed. The link goes to rajputfaraz086@gmail.com and works for 1 hour.</p>
+            <p>Send yourself a password reset link by email — no current password needed. The link goes to rajputfaraz086@gmail.com and works for 15 minutes.</p>
             <button onClick={sendForgot}>Send reset link to rajputfaraz086@gmail.com</button>
             {forgotMsg && <p className="fi-admin-msg">{forgotMsg}</p>}
             <h2>Store</h2>

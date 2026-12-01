@@ -100,7 +100,7 @@ async function sendResetEmail(to, link) {
       text: [
         'You asked to reset your Fragrances In admin password.',
         '',
-        `Reset it here (valid for 1 hour): ${link}`,
+        `Reset it here (valid for 15 minutes): ${link}`,
         '',
         'If you did not ask for this, ignore this email — your password has not changed.',
       ].join('\n'),

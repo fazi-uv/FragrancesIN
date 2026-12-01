@@ -96,7 +96,7 @@ app.post('/api/admin/forgot-password', async (req, res) => {
     return res.status(400).json({ error: `Reset links only go to the admin email, ${ADMIN_EMAIL}.` });
   }
   const token = crypto.randomBytes(32).toString('hex');
-  await store.updateSettings({ resetToken: token, resetTokenExpires: Date.now() + 60 * 60 * 1000 });
+  await store.updateSettings({ resetToken: token, resetTokenExpires: Date.now() + 15 * 60 * 1000 });
   const link = `https://fragrancesin.vercel.app/#admin?reset=${token}`;
   // Reply immediately — never make the user wait on email. The email
   // goes out in the background (capped at 15s inside email.js).
@@ -111,7 +111,7 @@ app.post('/api/admin/forgot-password', async (req, res) => {
 });
 
 // Reset the admin password with a token from a forgot-password email.
-// The token is single-use and expires after 1 hour.
+// The token is single-use and expires after 15 minutes.
 app.post('/api/admin/reset-password', async (req, res) => {
   const { token, newPassword } = req.body || {};
   const s = await store.getSettings();
