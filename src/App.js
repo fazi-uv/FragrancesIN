@@ -619,6 +619,42 @@ export default function App() {
               </form>
             )}
           </div>
+          {/* Mobile-only Track Your Order — compact, below the chat.
+              Same live lookup as the #track page (GET /api/track/:number,
+              same state and handler). Hidden on desktop via CSS; desktop
+              keeps the full #track page and its links. The chat above is
+              untouched. */}
+          <div className="fi-track-inline">
+            <h2>Track Your Order</h2>
+            <p>Waiting on a parcel? Enter your USPS tracking number to see where it is.</p>
+            <form className="fi-verify-form" onSubmit={e => { e.preventDefault(); doTrack(); }}>
+              <input placeholder="USPS tracking number, e.g. 9400…" value={trackInput} onChange={e => setTrackInput(e.target.value)} aria-label="USPS tracking number" />
+              <button type="submit" disabled={trackLoading}>{trackLoading ? 'Checking…' : 'Track'}</button>
+            </form>
+            {trackErr && <p className="fi-track-err">{trackErr}</p>}
+            {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — the shop is connecting its free 17TRACK account. Until then you can still check your parcel on the official USPS site below.</p>}
+            {trackResult && trackResult.status && (
+              <div className="fi-track-result">
+                <p className="fi-track-status"><strong>{trackResult.status}</strong></p>
+                <p>Tracking number: <strong>{trackResult.trackingNumber}</strong> · Courier: USPS</p>
+                {trackResult.expectedDelivery && <p>Expected delivery: <strong>{trackResult.expectedDelivery}</strong></p>}
+                {trackResult.pendingSync && <p>Just registered with the carrier — the latest info is being fetched, so check again in a few minutes if nothing shows yet.</p>}
+                {trackResult.events && trackResult.events.length > 0 && (
+                  <ul className="fi-track-events">
+                    {trackResult.events.map((ev, i) => (
+                      <li key={i}>
+                        <span>{[ev.date, ev.time].filter(Boolean).join(' · ')}{ev.place ? ` — ${ev.place}` : ''}</span>
+                        <strong>{ev.description}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {trackResult && trackResult.uspsUrl && (
+              <p className="fi-track-link"><a href={trackResult.uspsUrl} target="_blank" rel="noreferrer">Check on the official USPS site →</a></p>
+            )}
+          </div>
         </section>
       )}
 

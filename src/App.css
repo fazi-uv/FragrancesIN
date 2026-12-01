@@ -1222,6 +1222,23 @@
 .fi-track-events li span { color: rgba(244,236,221,.55); font-size: 13px; }
 .fi-track-link { margin-top: 18px; }
 .fi-track-link a, .fi-footer-bottom a { color: #ecd096; }
+/* ---- Mobile-only Track Your Order on the Contact Us page ----
+   Compact section below the AI chat, shown on mobile widths only
+   (max-width 767px). Desktop keeps the full #track page; this box
+   is display:none there so nothing changes on desktop. */
+.fi-track-inline { display: none; }
+@media (max-width: 767px) {
+  .fi-track-inline { display: block; margin-top: 20px; padding: 16px; border-radius: 14px; text-align: left; background: rgba(201,168,106,.10); border: 1px solid rgba(201,168,106,.35); }
+  .fi-track-inline h2 { font-size: 18px; margin: 0 0 4px; color: #f4ecdd; }
+  .fi-track-inline > p { font-size: 14px; margin: 4px 0 0; color: rgba(244,236,221,.8); }
+  .fi-track-inline .fi-verify-form { flex-direction: column; margin-top: 12px; }
+  .fi-track-inline .fi-track-err { margin-top: 10px; font-size: 14px; }
+  .fi-track-inline .fi-track-note { margin-top: 10px; font-size: 14px; }
+  .fi-track-inline .fi-track-result { margin-top: 14px; padding: 14px; }
+  .fi-track-inline .fi-track-status { font-size: 17px; }
+  .fi-track-inline .fi-track-events li { padding: 8px 0 2px; }
+  .fi-track-inline .fi-track-link { margin-top: 12px; font-size: 14px; }
+}
 .fi-verify > p a { color: #ecd096; }
 
 /* ---- Admin order card: USPS tracking row ---- */
