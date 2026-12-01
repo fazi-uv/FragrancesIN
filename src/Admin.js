@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeSections, newSectionId, CustomSectionsAt, AI_ANCHORS } from './CustomSections';
-import { productPhoto } from './previewImages';
+import { productPhoto, collectionPhoto } from './previewImages';
 
 const API_URL = process.env.REACT_APP_API_URL || 'https://fragrancesin.onrender.com';
 // Admin password: set REACT_APP_ADMIN_PASSWORD in Vercel and
@@ -416,6 +416,15 @@ export default function Admin({ onBack }) {
     const m = window.location.hash.match(/reset=([A-Za-z0-9]+)/);
     return m ? m[1] : '';
   });
+  // A reset link can also be clicked while the admin panel is already
+  // open (or while logged in with Remember me) — the hash changes
+  // without remounting, so pick the token up then too. Without this
+  // the reset form never appeared and the link looked broken.
+  useEffect(() => {
+    const pick = () => { const m = window.location.hash.match(/reset=([A-Za-z0-9]+)/); if (m) setResetToken(m[1]); };
+    window.addEventListener('hashchange', pick);
+    return () => window.removeEventListener('hashchange', pick);
+  }, []);
   const [resetForm, setResetForm] = useState({ next: '', confirm: '' });
   const [themeForm, setThemeForm] = useState(DEFAULT_THEME);
   const [themeMsg, setThemeMsg] = useState('');
@@ -486,7 +495,20 @@ export default function Admin({ onBack }) {
         return;
       }
       if (res.status === 401) { setPwErr('Wrong password. Try again.'); return; }
-    } catch { /* backend unreachable — fall through to local check */ }
+    } catch {
+      // Backend unreachable (Render asleep/slow) — the password was
+      // never actually checked, so do not call it wrong. A password
+      // set by reset link is only verifiable against the live
+      // backend; calling it wrong here made a good reset look broken.
+      // The env password still logs in offline, as before.
+      if (pw === ADMIN_PASSWORD) {
+        storeAuth(pw);
+        setAuthed(true);
+        return;
+      }
+      setPwErr('Could not reach the backend — Render may be waking up. Try again in a minute.');
+      return;
+    }
     if (pw === ADMIN_PASSWORD) {
       storeAuth(pw);
       setAuthed(true);
@@ -1003,6 +1025,14 @@ export default function Admin({ onBack }) {
       setResetMsg('Password reset. Log in with your new password below.');
       setResetForm({ next: '', confirm: '' });
       setResetToken('');
+      // Log out any saved session (including Remember me): the old
+      // stored password is stale now, and the login screen must show
+      // so the new password can be used right away.
+      sessionStorage.removeItem('fi-admin');
+      sessionStorage.removeItem('fi-admin-pw');
+      localStorage.removeItem('fi-admin');
+      localStorage.removeItem('fi-admin-pw');
+      setAuthed(false);
       try { window.history.replaceState(null, '', '#admin'); } catch {}
     } catch { setResetMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
@@ -1450,7 +1480,11 @@ export default function Admin({ onBack }) {
     } catch { setPwMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
   };
 
-  if (!authed) {
+  // The reset form must also show when a reset link is opened while
+  // already logged in (e.g. Remember me) — before this, a logged-in
+  // user clicking the emailed link landed straight on the dashboard
+  // with no way to set a new password, so the reset looked broken.
+  if (!authed || resetToken) {
     return (
       <div className="fi-adm fi-adm-lock-wrap">
       <div className="fi-adm-lock">
@@ -1855,7 +1889,7 @@ export default function Admin({ onBack }) {
                 <input type="file" accept="image/*" onChange={e => { pickCollectionImage(e.target.files[0]); e.target.value = ''; }} />
               </label>
               <input placeholder="Or paste an image link (https://…)" value={colForm.image} onChange={e => { setColForm({ ...colForm, image: e.target.value }); setColImgErr(false); setColLocalPreview(prev => { if (prev) URL.revokeObjectURL(prev); return ''; }); }} />
-              <ImagePreview src={colLocalPreview || (colForm.image ? imgSrc(colForm.image) : '')} error={colImgErr} onError={() => setColImgErr(true)} label="Preview — this is the image for this collection" note={colUploading ? 'Uploading…' : ''} />
+              <ImagePreview src={colLocalPreview || (colForm.image ? collectionPhoto({ id: colForm.id, image: colForm.image }, imgSrc) : '')} error={colImgErr} onError={() => setColImgErr(true)} label="Preview — this is the image for this collection" note={colUploading ? 'Uploading…' : ''} />
               <button type="submit">{colForm.id ? 'Save changes' : 'Create collection'}</button>
               {colForm.id && <button type="button" onClick={() => { setColForm(EMPTY_COLLECTION); clearCollectionPreview(); setColMsg(''); }}>Cancel edit</button>}
             </form>
@@ -1866,7 +1900,7 @@ export default function Admin({ onBack }) {
                 const inCol = products.filter(p => (p.collection || '') === c.name);
                 const notInCol = products.filter(p => (p.collection || '') !== c.name);
                 const draft = colImgDraft[c.id] !== undefined ? colImgDraft[c.id] : (c.image || '');
-                const img = colImgLocal[c.id] || (draft ? imgSrc(draft) : '');
+                const img = colImgLocal[c.id] || (draft ? collectionPhoto({ id: c.id, image: draft }, imgSrc) : '');
                 return (
                   <section key={c.id} className="fi-col-section" aria-label={`Collection ${c.name}`}>
                     <div className="fi-col-head">
