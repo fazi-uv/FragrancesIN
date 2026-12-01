@@ -142,6 +142,7 @@ export default function App() {
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackNotConfigured, setTrackNotConfigured] = useState(false);
   const trackAutoRef = useRef('');
+  const trackInputRef = useRef(null);
   // Contact Us AI agent — chat state. The chat is a large inline panel
   // on the Contact Us page (#contact) only, always visible — no floating
   // button. The greeting is seeded so the panel is never empty.
@@ -284,7 +285,7 @@ export default function App() {
   // to check their parcel.
   const doTrack = async (num) => {
     const number = String(num ?? trackInput).trim();
-    if (!number) { setTrackErr('Please enter a USPS tracking number.'); return; }
+    if (!number) { setTrackErr('Please enter a tracking number.'); return; }
     setTrackLoading(true);
     setTrackErr('');
     setTrackResult(null);
@@ -300,11 +301,20 @@ export default function App() {
       }
       setTrackResult(data);
     } catch {
-      setTrackErr('Could not reach the shop backend — please try again in a minute, or check on the USPS site.');
+      setTrackErr('Could not reach the shop backend — please try again in a minute.');
       setTrackResult({ uspsUrl: `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(number)}`, trackingNumber: number });
     } finally {
       setTrackLoading(false);
     }
+  };
+
+  // Clear the tracking form so a new number can be typed straight away.
+  const clearTrack = () => {
+    setTrackInput('');
+    setTrackResult(null);
+    setTrackErr('');
+    setTrackNotConfigured(false);
+    if (trackInputRef.current) trackInputRef.current.focus();
   };
 
   // A prefilled number in the hash (#track?number=…) — e.g. the
@@ -459,7 +469,6 @@ export default function App() {
         <div className="fi-scene-photo" style={{ backgroundImage: 'url(/images/hero.jpg)' }} />
         <div className="fi-scene-glow fi-scene-glow-a" />
         <div className="fi-scene-glow fi-scene-glow-b" />
-        <div className="fi-scene-glow fi-scene-glow-c" />
         <div className="fi-scene-veil" />
         <div className="fi-scene-grain" />
       </div>
@@ -558,19 +567,19 @@ export default function App() {
 
       {!detail && trackPage && (
         <section className="fi-verify fi-track">
-          <p className="fi-eyebrow">USPS · LIVE TRACKING</p>
+          <p className="fi-eyebrow">LIVE TRACKING</p>
           <h1>Track Your Order</h1>
-          <p>Enter the USPS tracking number from your order to see where your parcel is — right here on the shop, no need to visit another site.</p>
+          <p>Enter the tracking number from your order to see where your parcel is — right here on the shop, no need to visit another site.</p>
           <form className="fi-verify-form" onSubmit={e => { e.preventDefault(); doTrack(); }}>
-            <input placeholder="USPS tracking number, e.g. 9400…" value={trackInput} onChange={e => setTrackInput(e.target.value)} autoFocus aria-label="USPS tracking number" />
+            <input ref={trackInputRef} placeholder="Tracking number, e.g. 9400…" value={trackInput} onChange={e => setTrackInput(e.target.value)} autoFocus aria-label="Tracking number" />
             <button type="submit" disabled={trackLoading}>{trackLoading ? 'Checking…' : 'Track'}</button>
           </form>
           {trackErr && <p className="fi-track-err">{trackErr}</p>}
-          {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — the shop is connecting its free 17TRACK account. Until then you can still check your parcel on the official USPS site below.</p>}
+          {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — the shop is connecting its free 17TRACK account.</p>}
           {trackResult && trackResult.status && (
             <div className="fi-track-result">
               <p className="fi-track-status"><strong>{trackResult.status}</strong></p>
-              <p>Tracking number: <strong>{trackResult.trackingNumber}</strong> · Courier: USPS</p>
+              <p>Tracking number: <strong>{trackResult.trackingNumber}</strong>{trackResult.carrier ? <> · Courier: {trackResult.carrier}</> : null}</p>
               {trackResult.expectedDelivery && <p>Expected delivery: <strong>{trackResult.expectedDelivery}</strong></p>}
               {trackResult.pendingSync && <p>Just registered with the carrier — the latest info is being fetched, so check again in a few minutes if nothing shows yet.</p>}
               {trackResult.events && trackResult.events.length > 0 && (
@@ -583,9 +592,10 @@ export default function App() {
                   ))}
                 </ul>
               )}
+              <button type="button" className="fi-track-clear" onClick={clearTrack}>Track another parcel ✕</button>
             </div>
           )}
-          {trackResult && trackResult.uspsUrl && (
+          {trackResult && trackResult.uspsUrl && /usps/i.test(trackResult.carrier || '') && (
             <p className="fi-track-link"><a href={trackResult.uspsUrl} target="_blank" rel="noreferrer">Check on the official USPS site →</a></p>
           )}
         </section>
@@ -630,17 +640,17 @@ export default function App() {
               untouched. */}
           <div className="fi-track-inline">
             <h2>Track Your Order</h2>
-            <p>Waiting on a parcel? Enter your USPS tracking number to see where it is.</p>
+            <p>Waiting on a parcel? Enter your tracking number to see where it is.</p>
             <form className="fi-verify-form" onSubmit={e => { e.preventDefault(); doTrack(); }}>
-              <input placeholder="USPS tracking number, e.g. 9400…" value={trackInput} onChange={e => setTrackInput(e.target.value)} aria-label="USPS tracking number" />
+              <input ref={trackInputRef} placeholder="Tracking number, e.g. 9400…" value={trackInput} onChange={e => setTrackInput(e.target.value)} aria-label="Tracking number" />
               <button type="submit" disabled={trackLoading}>{trackLoading ? 'Checking…' : 'Track'}</button>
             </form>
             {trackErr && <p className="fi-track-err">{trackErr}</p>}
-            {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — the shop is connecting its free 17TRACK account. Until then you can still check your parcel on the official USPS site below.</p>}
+            {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — the shop is connecting its free 17TRACK account.</p>}
             {trackResult && trackResult.status && (
               <div className="fi-track-result">
                 <p className="fi-track-status"><strong>{trackResult.status}</strong></p>
-                <p>Tracking number: <strong>{trackResult.trackingNumber}</strong> · Courier: USPS</p>
+                <p>Tracking number: <strong>{trackResult.trackingNumber}</strong>{trackResult.carrier ? <> · Courier: {trackResult.carrier}</> : null}</p>
                 {trackResult.expectedDelivery && <p>Expected delivery: <strong>{trackResult.expectedDelivery}</strong></p>}
                 {trackResult.pendingSync && <p>Just registered with the carrier — the latest info is being fetched, so check again in a few minutes if nothing shows yet.</p>}
                 {trackResult.events && trackResult.events.length > 0 && (
@@ -653,9 +663,10 @@ export default function App() {
                     ))}
                   </ul>
                 )}
+                <button type="button" className="fi-track-clear" onClick={clearTrack}>Track another parcel ✕</button>
               </div>
             )}
-            {trackResult && trackResult.uspsUrl && (
+            {trackResult && trackResult.uspsUrl && /usps/i.test(trackResult.carrier || '') && (
               <p className="fi-track-link"><a href={trackResult.uspsUrl} target="_blank" rel="noreferrer">Check on the official USPS site →</a></p>
             )}
           </div>

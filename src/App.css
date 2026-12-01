@@ -565,7 +565,6 @@
 .fi-scene-glow { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; }
 .fi-scene-glow-a { width: 56vw; height: 56vw; right: -14vw; top: -18vw; background: radial-gradient(circle, #b57f2e 0%, rgba(181,127,46,0) 65%); }
 .fi-scene-glow-b { width: 44vw; height: 44vw; left: -12vw; bottom: -14vw; background: radial-gradient(circle, #5d3a17 0%, rgba(93,58,23,0) 65%); }
-.fi-scene-glow-c { width: 30vw; height: 30vw; left: 34vw; top: 38vh; background: radial-gradient(circle, rgba(236,208,150,.34) 0%, rgba(236,208,150,0) 65%); }
 .fi-scene-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,6,4,.42), rgba(8,6,4,.18) 34%, rgba(8,6,4,.55) 78%, rgba(8,6,4,.82)); }
 .fi-scene-grain {
   position: absolute;
@@ -1223,6 +1222,8 @@
 .fi-track-result { margin-top: 24px; padding: 18px; border-radius: 12px; text-align: left; background: rgba(201,168,106,.12); border: 1px solid rgba(201,168,106,.45); color: #f4ecdd; }
 .fi-track-result p { color: inherit; margin: 4px 0; }
 .fi-track-status { font-size: 20px; }
+.fi-track-clear { margin-top: 16px; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(201,168,106,.55); background: transparent; color: #ecd096; font: inherit; font-size: 14px; cursor: pointer; }
+.fi-track-clear:hover { background: rgba(201,168,106,.15); }
 .fi-track-events { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 0; }
 .fi-track-events li { display: grid; gap: 2px; border-top: 1px solid rgba(255,244,214,.14); padding: 10px 0 2px; }
 .fi-track-events li span { color: rgba(244,236,221,.55); font-size: 13px; }
