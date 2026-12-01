@@ -353,8 +353,9 @@ function ThemePreview({ theme, products, editable, selected, onPick, onAiAdd, on
 // Product, and a clean white products table (thumbnail + name, Status,
 // Stock, Price). Only the admin can open it; the shop stays public.
 export default function Admin({ onBack }) {
-  const [authed, setAuthed] = useState(sessionStorage.getItem('fi-admin') === '1');
+  const [authed, setAuthed] = useState(sessionStorage.getItem('fi-admin') === '1' || localStorage.getItem('fi-admin') === '1');
   const [pw, setPw] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [pwErr, setPwErr] = useState('');
   const [tab, setTab] = useState('products');
   const [products, setProducts] = useState([]);
@@ -418,7 +419,7 @@ export default function Admin({ onBack }) {
   const [pwMsg, setPwMsg] = useState('');
   const importRef = useRef(null);
 
-  const headers = useCallback(() => ({ 'x-admin-password': sessionStorage.getItem('fi-admin-pw') || ADMIN_PASSWORD }), []);
+  const headers = useCallback(() => ({ 'x-admin-password': sessionStorage.getItem('fi-admin-pw') || localStorage.getItem('fi-admin-pw') || ADMIN_PASSWORD }), []);
 
   const loadTheme = useCallback(() => {
     fetch(`${API_URL}/api/theme`).then(r => r.json()).then(d => setThemeForm(mergeTheme(d))).catch(() => {});
@@ -441,6 +442,24 @@ export default function Admin({ onBack }) {
     return () => clearInterval(id);
   }, [authed, load]);
 
+  // Remember me: when checked, the login survives closing the tab
+  // (localStorage); when unchecked it lasts only for this tab
+  // (sessionStorage, as before). Never stores anything but the
+  // password the user just typed to log in.
+  const storeAuth = (password) => {
+    if (rememberMe) {
+      localStorage.setItem('fi-admin', '1');
+      localStorage.setItem('fi-admin-pw', password);
+      sessionStorage.removeItem('fi-admin');
+      sessionStorage.removeItem('fi-admin-pw');
+    } else {
+      sessionStorage.setItem('fi-admin', '1');
+      sessionStorage.setItem('fi-admin-pw', password);
+      localStorage.removeItem('fi-admin');
+      localStorage.removeItem('fi-admin-pw');
+    }
+  };
+
   const login = async (e) => {
     e.preventDefault();
     setPwErr('');
@@ -450,20 +469,18 @@ export default function Admin({ onBack }) {
     try {
       const res = await fetch(`${API_URL}/api/orders`, { headers: { 'x-admin-password': pw } });
       if (res.ok) {
-        sessionStorage.setItem('fi-admin', '1');
-        sessionStorage.setItem('fi-admin-pw', pw);
+        storeAuth(pw);
         setAuthed(true);
         return;
       }
       if (res.status === 401) { setPwErr('Wrong password. Try again.'); return; }
     } catch { /* backend unreachable — fall through to local check */ }
     if (pw === ADMIN_PASSWORD) {
-      sessionStorage.setItem('fi-admin', '1');
-      sessionStorage.setItem('fi-admin-pw', pw);
+      storeAuth(pw);
       setAuthed(true);
     } else setPwErr('Wrong password. Try again.');
   };
-  const logout = () => { sessionStorage.removeItem('fi-admin'); sessionStorage.removeItem('fi-admin-pw'); setAuthed(false); setPw(''); };
+  const logout = () => { sessionStorage.removeItem('fi-admin'); sessionStorage.removeItem('fi-admin-pw'); localStorage.removeItem('fi-admin'); localStorage.removeItem('fi-admin-pw'); setAuthed(false); setPw(''); };
 
   // Change an order's status — saves immediately via PUT
   // /api/orders/:id. Updates the list straight away, and rolls back
@@ -1323,7 +1340,8 @@ export default function Admin({ onBack }) {
       if (res.status === 404) { setPwMsg('Backend update is not live yet — Render is still deploying the new code. Wait a few minutes and try again. Until then the current password still works.'); return; }
       if (res.status === 401) { setPwMsg('Current password is wrong.'); return; }
       if (!res.ok) { const d = await res.json().catch(() => ({})); setPwMsg(d.error || 'Could not change the password.'); return; }
-      sessionStorage.setItem('fi-admin-pw', pwForm.next);
+      if (sessionStorage.getItem('fi-admin-pw')) sessionStorage.setItem('fi-admin-pw', pwForm.next);
+      if (localStorage.getItem('fi-admin-pw')) localStorage.setItem('fi-admin-pw', pwForm.next);
       setPwForm({ current: '', next: '', confirm: '' });
       setPwMsg('Password changed. Use the new password next time you log in.');
     } catch { setPwMsg('Could not reach the backend — Render may be waking up. Try again in a minute.'); }
@@ -1331,6 +1349,7 @@ export default function Admin({ onBack }) {
 
   if (!authed) {
     return (
+      <div className="fi-adm fi-adm-lock-wrap">
       <div className="fi-adm-lock">
         <button className="fi-admin-back" onClick={onBack}>← Back to shop</button>
         <div className="fi-adm-lock-card">
@@ -1352,6 +1371,7 @@ export default function Admin({ onBack }) {
               <p>This area is password protected. Only you can open it.</p>
               <form onSubmit={login} className="fi-admin-form">
                 <PwField placeholder="Admin password" label="Admin password" value={pw} onChange={e => setPw(e.target.value)} autoFocus />
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}><input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} style={{ width: 'auto' }} /> Remember me on this browser</label>
                 <button type="submit">Open admin panel</button>
               </form>
               {pwErr && <p className="fi-admin-err">{pwErr}</p>}
@@ -1369,6 +1389,7 @@ export default function Admin({ onBack }) {
             </div>
           )}
         </div>
+      </div>
       </div>
     );
   }

@@ -1491,7 +1491,7 @@
 .fi-adm .fi-empty { color: rgba(244,236,221,.38); }
 .fi-adm .fi-admin-msg { background: rgba(255,250,238,.08); border: 1px solid rgba(255,244,214,.18); color: #ecd096; }
 .fi-adm .fi-admin-err { color: #f0a0a0; }
-.fi-adm .fi-admin-back { color: #ecd096; }
+.fi-adm .fi-admin-back { color: #ecd096 !important; }
 
 /* ---- Glass fields (inputs, selects, textareas) ---- */
 .fi-adm .fi-admin-form input,
@@ -1640,6 +1640,27 @@
 }
 .fi-adm .fi-adm-lock-card .fi-admin-form .fi-pw-toggle { color: #f4ecdd; border-color: rgba(255,244,214,.25); }
 .fi-adm .fi-admin-form .fi-pw-toggle { color: #f4ecdd; border-color: rgba(255,244,214,.25); background: transparent; }
+
+/* ---- Login screen: it renders outside the sidebar layout, so it
+   gets the same .fi-adm dark-golden scene via its own wrapper
+   (block, not the flex row the panel uses). Without this the
+   login was a flat black box with a flat white input. ---- */
+.fi-adm.fi-adm-lock-wrap { display: block; }
+
+/* ---- Main-area forms (Add/Edit Product, Collections, Settings
+   Change password) as glass panels, so the bottom sections read
+   as luxury cards instead of plain black buttons on bare
+   background. The login form is untouched — it already sits
+   inside the glass lock card. ---- */
+.fi-adm-main > div > .fi-admin-form {
+  background: linear-gradient(135deg, rgba(255,250,238,.10), rgba(255,250,238,.04));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: inset 0 1px 0 rgba(255,252,240,.45), 0 24px 60px rgba(0,0,0,.42);
+}
 
 /* ---- Theme editor bar + popups (glass) ---- */
 .fi-adm .fi-clickedit-bar {
