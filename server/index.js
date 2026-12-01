@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const crypto = require('crypto');
-const { sendResetEmail, sendContactEmail, sendAiChatSummary, isConfigured } = require('./email');
+const { sendResetEmail, sendContactEmail, sendAiChatSummary, sendSubscribeEmail, isConfigured } = require('./email');
 const { sendAdminOrderNotification } = require('./resend');
 const { generateSection } = require('./ai-generate');
 const { answerChat } = require('./contact-ai');
@@ -126,6 +126,44 @@ app.post('/api/admin/reset-password', async (req, res) => {
   }
   await store.updateSettings({ adminPassword: newPassword, resetToken: null, resetTokenExpires: null });
   res.json({ ok: true });
+});
+
+// Newsletter subscribe — public. Validates the email, saves it
+// permanently (MongoDB subscribers collection when MONGODB_URI is
+// set — the same storage as orders — JSON file otherwise), and
+// emails the new subscriber to the admin in the background via the
+// same Resend setup as order emails. A duplicate email is not an
+// error: it just says the address is already subscribed.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+app.post('/api/subscribe', async (req, res) => {
+  const email = typeof (req.body || {}).email === 'string' ? req.body.email.trim() : '';
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+  const clean = email.toLowerCase();
+  let result;
+  try {
+    result = await store.addSubscriber(clean);
+  } catch (err) {
+    console.error('Subscribe save failed:', err.message);
+    return res.status(500).json({ error: 'Could not subscribe — please try again.' });
+  }
+  if (!result || !result.subscriber) return res.status(500).json({ error: 'Could not subscribe — please try again.' });
+  if (result.already) return res.json({ ok: true, subscribed: false, already: true });
+  // Reply immediately — the admin email goes out in the background
+  // (capped at 15s inside email.js), like the reset link.
+  if (!isConfigured()) {
+    return res.json({ ok: true, subscribed: true, already: false, emailSent: false, emailPending: false, reason: 'email not configured (set RESEND_API_KEY, RESEND_FROM_EMAIL and ORDER_EMAIL_TO in Render)' });
+  }
+  res.json({ ok: true, subscribed: true, already: false, emailSent: false, emailPending: true, reason: null });
+  sendSubscribeEmail(clean).then(r => {
+    if (!r.sent) console.error('Subscribe email failed in background:', r.reason);
+  }).catch(err => console.error('Subscribe email failed in background:', err.message));
+});
+
+// Admin-only: list newsletter subscribers, oldest first.
+app.get('/api/subscribers', requireAdmin, async (req, res) => {
+  res.json({ subscribers: await store.getSubscribers() });
 });
 
 // Theme — the shop front end reads this on load (GET, public).

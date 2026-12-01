@@ -185,6 +185,10 @@ export default function App() {
   });
   const [subEmail, setSubEmail] = useState('');
   const [subMsg, setSubMsg] = useState('');
+  const [subErr, setSubErr] = useState(false);
+  const [subSending, setSubSending] = useState(false);
+  // Header scrollspy: the menu highlight follows the section in view.
+  const [activeSection, setActiveSection] = useState('#top');
 
   useEffect(() => {
     const onHash = () => {
@@ -207,6 +211,45 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  // Header scrollspy: the menu highlight follows the section in view
+  // as the user scrolls up or down. On the main scroll, the active
+  // section is the last one whose top has passed 40% down the
+  // viewport (Home = the hero at the very top). The Track / Contact
+  // pages are not part of the scroll, so they set the highlight from
+  // their own state; detail / verify / checkout keep whatever was
+  // active. The `active` class reuses the menu hover style, so the
+  // highlight glides via the existing .25s transition — desktop nav,
+  // header Track link, mobile menu and bottom nav all read it.
+  // (Reads detailId, not detail: detail is derived after the admin
+  // early-return below, so it cannot be a dependency up here.)
+  useEffect(() => {
+    if (trackPage) { setActiveSection('#track'); return; }
+    if (contactPage) { setActiveSection('#contact'); return; }
+    if (detailId || verify || checkoutPage) return;
+    const sections = [
+      { href: '#top', el: document.querySelector('.fi-hero') },
+      { href: '#collection', el: document.getElementById('collection') },
+      { href: '#shop', el: document.getElementById('shop') },
+      { href: '#about', el: document.getElementById('about') },
+    ].filter(s => s.el);
+    if (!sections.length) return;
+    const update = () => {
+      const line = window.scrollY + window.innerHeight * 0.4;
+      let current = '#top';
+      for (const s of sections) {
+        if (s.el.getBoundingClientRect().top + window.scrollY <= line) current = s.href;
+      }
+      setActiveSection(current);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [detailId, verify, checkoutPage, contactPage, trackPage, theme.menu]);
 
   // Single-active-panel rule: at most ONE of the bag drawer / mobile
   // menu may be open. A click anywhere outside the open panel (and
@@ -341,12 +384,50 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackPage]);
 
-  const doSubscribe = (e) => {
+  // Newsletter subscribe — posts to POST /api/subscribe, which
+  // validates, saves permanently (MongoDB) and emails the admin.
+  // Empty/invalid emails are rejected on the page; a duplicate
+  // address gets a friendly "already subscribed" instead of an
+  // error; a failed request shows a proper error message.
+  const doSubscribe = async (e) => {
     e.preventDefault();
-    if (!subEmail.includes('@')) { setSubMsg('Please enter a valid email address.'); return; }
-    try { localStorage.setItem('fi-subscribe', subEmail); } catch {}
-    setSubMsg('Thank you — you are on the list. We will email you about new arrivals and exclusive offers.');
-    setSubEmail('');
+    const email = subEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setSubErr(true);
+      setSubMsg('Please enter a valid email address.');
+      return;
+    }
+    if (subSending) return;
+    setSubSending(true);
+    setSubErr(false);
+    setSubMsg('');
+    try {
+      const r = await fetch(`${API_URL}/api/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not subscribe — please try again.');
+      if (d.already) {
+        setSubErr(false);
+        setSubMsg('You are already subscribed — thank you! We will email you about new arrivals and exclusive offers.');
+      } else {
+        setSubErr(false);
+        setSubMsg('Thank you — you are on the list. We will email you about new arrivals and exclusive offers.');
+      }
+      setSubEmail('');
+    } catch (err) {
+      setSubErr(true);
+      const msg = err && err.message ? err.message : '';
+      // A failed request (backend down / offline) surfaces as a bare
+      // "Failed to fetch" — show a plain-English message instead.
+      setSubMsg(msg === 'Failed to fetch' || (err && err.name === 'TypeError')
+        ? 'Could not subscribe — please check your connection and try again.'
+        : (msg || 'Could not subscribe — please try again.'));
+    } finally {
+      setSubSending(false);
+    }
   };
 
 
@@ -549,12 +630,12 @@ export default function App() {
       <div className="fi-topbar"><div className="fi-topbar-track">{Array.from({ length: 12 }).map((_, i) => (<span key={i} aria-hidden={i > 0}>{theme.topbarText}</span>))}</div></div>
       <header ref={headerRef} className={`fi-header${navCollapsed ? ' fi-nav-collapsed' : ''}`} style={{ '--fi-header-bg': theme.headerBg }}>
         <button className="fi-menu-btn" aria-label="Menu" onClick={() => { setCartOpen(false); setMenuOpen(o => !o); }}><span /><span /><span /></button>
-        <nav ref={navRef} className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}</nav>
+        <nav ref={navRef} className="fi-nav">{theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href} className={activeSection === m.href ? 'active' : undefined}>{m.label}</a>)}</nav>
         <button type="button" ref={logoRef} className="fi-logo" onClick={goHome} aria-label="Fragrances In — go to home page"><span className="fi-mark">FI</span><span className="fi-name">{theme.logoText}<span className="fi-name-sub">LUXURY SCENTS</span></span></button>
         {/* Desktop header Track Your Order — sits between the centred
             logo and the Bag, styled like the other header menu items.
             Hidden on mobile / collapsed header via CSS. */}
-        <a className="fi-header-track" href="#track">Track</a>
+        <a className={`fi-header-track${activeSection === '#track' ? ' active' : ''}`} href="#track">Track</a>
         <button className="fi-cart-btn" onClick={() => { setMenuOpen(false); setCartOpen(!cartOpen); }} aria-label="Your bag">
           <svg className="fi-cart-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 7h12l1 14H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
           <span className="fi-cart-text">Bag ({count}) — ${total}</span>
@@ -563,7 +644,7 @@ export default function App() {
       </header>
       {menuOpen && (
         <nav className="fi-mobile-menu">
-          {theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href} onClick={() => setMenuOpen(false)}>{m.label}</a>)}
+          {theme.menu.map(m => <a key={`${m.href}|${m.label}`} href={m.href} className={activeSection === m.href ? 'active' : undefined} onClick={() => setMenuOpen(false)}>{m.label}</a>)}
           <p>Categories</p>
           {['All', ...collections.map(c => c.name)].map(f => (
             <button key={f} onClick={() => { setFilter(f); setMenuOpen(false); document.getElementById('shop')?.scrollIntoView(); }}>{f}</button>
@@ -978,11 +1059,11 @@ export default function App() {
           <p className="fi-eyebrow">{theme.subscribeEyebrow}</p>
           <h2>{theme.subscribeHeading}</h2>
         </div>
-        <form className="fi-subscribe-form" onSubmit={doSubscribe}>
+        <form className="fi-subscribe-form" onSubmit={doSubscribe} noValidate>
           <input type="email" placeholder="Your email address" value={subEmail} onChange={e => setSubEmail(e.target.value)} aria-label="Email address" />
-          <button type="submit">SUBSCRIBE</button>
+          <button type="submit" disabled={subSending}>{subSending ? 'SUBSCRIBING…' : 'SUBSCRIBE'}</button>
         </form>
-        {subMsg && <p className="fi-note fi-sub-msg">{subMsg}</p>}
+        {subMsg && <p className={`fi-note fi-sub-msg${subErr ? ' fi-sub-err' : ' fi-sub-ok'}`}>{subMsg}</p>}
       </section>
 
       <CustomSectionsAt sections={theme.customSections} after="subscribe" products={products} imgSrc={shopImgSrc} colors={theme.colors} onOpen={openProduct} onAdd={add} />
@@ -1024,7 +1105,7 @@ export default function App() {
           The top header stays clean (centred logo only); on phones
           this bottom menu is the only navigation. */}
       <nav className="fi-bottom-nav" aria-label="Quick menu">
-        {theme.menu.slice(0, 4).map(m => <a key={`${m.href}|${m.label}`} href={m.href}>{m.label}</a>)}
+        {theme.menu.slice(0, 4).map(m => <a key={`${m.href}|${m.label}`} href={m.href} className={activeSection === m.href ? 'active' : undefined}>{m.label}</a>)}
         <button type="button" className="fi-bottom-bag" onClick={() => { setMenuOpen(false); setCartOpen(true); }}>Bag{count > 0 && <span className="fi-bottom-bag-count">{count}</span>}</button>
       </nav>
     </div>

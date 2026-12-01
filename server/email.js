@@ -167,4 +167,28 @@ async function sendAiChatSummary({ transcript, questions }) {
   }
 }
 
-module.exports = { sendOrderEmail, sendResetEmail, sendContactEmail, sendAiChatSummary, isConfigured };
+async function sendSubscribeEmail(email) {
+  if (!isConfigured() || !process.env.ORDER_EMAIL_TO) {
+    return { sent: false, reason: 'email not configured (set RESEND_API_KEY, RESEND_FROM_EMAIL and ORDER_EMAIL_TO in Render)' };
+  }
+  try {
+    await deliver({
+      to: process.env.ORDER_EMAIL_TO,
+      subject: `New subscriber — ${email} (Fragrances In)`,
+      text: [
+        `New newsletter subscriber — Fragrances In`,
+        ``,
+        `Email: ${email}`,
+        ``,
+        `Subscribed at: ${new Date().toISOString()}`,
+      ].join('\n'),
+    }, 'Subscribe email');
+    console.log(`New subscriber ${email} emailed to ${process.env.ORDER_EMAIL_TO}`);
+    return { sent: true };
+  } catch (err) {
+    console.error('Subscribe email failed:', err.message);
+    return { sent: false, reason: err.message };
+  }
+}
+
+module.exports = { sendOrderEmail, sendResetEmail, sendContactEmail, sendAiChatSummary, sendSubscribeEmail, isConfigured };

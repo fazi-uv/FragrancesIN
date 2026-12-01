@@ -24,6 +24,7 @@ const ORDERS_FILE = path.join(__dirname, 'data', 'orders.json');
 const SETTINGS_FILE = path.join(__dirname, 'data', 'settings.json');
 const THEME_FILE = path.join(__dirname, 'data', 'theme.json');
 const COLLECTIONS_FILE = path.join(__dirname, 'data', 'collections.json');
+const SUBSCRIBERS_FILE = path.join(__dirname, 'data', 'subscribers.json');
 
 let mode = 'json'; // 'json' | 'mongodb'
 function storageMode() { return mode; }
@@ -155,6 +156,14 @@ const collectionSchema = new mongoose.Schema({
   image: { type: String, default: '' },
 }, { strict: false, versionKey: false });
 
+// Newsletter subscribers — email is unique (lowercased), so the
+// same address can never subscribe twice.
+const subscriberSchema = new mongoose.Schema({
+  id: { type: Number, required: true, unique: true },
+  email: { type: String, required: true, unique: true },
+  createdAt: { type: Date, default: Date.now },
+}, { strict: false, versionKey: false });
+
 // Settings are one document per key (adminPassword, resetToken,
 // resetTokenExpires, ...), so a new setting never needs a migration.
 const settingSchema = new mongoose.Schema({
@@ -171,6 +180,7 @@ const themeSchema = new mongoose.Schema({
 const Product = mongoose.model('Product', productSchema);
 const Order = mongoose.model('Order', orderSchema);
 const Collection = mongoose.model('Collection', collectionSchema);
+const Subscriber = mongoose.model('Subscriber', subscriberSchema);
 const Setting = mongoose.model('Setting', settingSchema);
 const Theme = mongoose.model('Theme', themeSchema);
 
@@ -453,6 +463,53 @@ async function deleteCollection(id) {
   return normCollection(existing);
 }
 
+// ---------------------------------------------------------- Subscribers ---
+// Newsletter list. Email is stored lowercased and unique, so the
+// same address can never subscribe twice. In MongoDB mode this is a
+// real collection (survives restarts, like orders); in JSON mode it
+// is server/data/subscribers.json, like orders.
+function normEmail(email) {
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
+function readSubscribersJson() {
+  const list = readJson(SUBSCRIBERS_FILE, []);
+  return Array.isArray(list) ? list : [];
+}
+// Returns { subscriber, already } — already:true when the address
+// was on the list already (never an error, never a duplicate row).
+async function addSubscriber(email) {
+  const clean = normEmail(email);
+  if (!clean) return null;
+  if (!isMongo()) {
+    const list = readSubscribersJson();
+    const found = list.find(s => normEmail(s.email) === clean);
+    if (found) return { subscriber: found, already: true };
+    const subscriber = { id: list.length ? Math.max(...list.map(s => s.id || 0)) + 1 : 1, email: clean, createdAt: new Date().toISOString() };
+    list.push(subscriber);
+    writeJson(SUBSCRIBERS_FILE, list);
+    return { subscriber, already: false };
+  }
+  const found = await Subscriber.findOne({ email: clean }).lean();
+  if (found) return { subscriber: toPlain(found), already: true };
+  const subscriber = { id: await nextId(Subscriber), email: clean, createdAt: new Date() };
+  try {
+    await new Subscriber(subscriber).save();
+  } catch (err) {
+    // Two subscribes at the same moment: the unique index rejects
+    // the second — treat it as already subscribed, not a failure.
+    if (err && err.code === 11000) {
+      const again = await Subscriber.findOne({ email: clean }).lean();
+      if (again) return { subscriber: toPlain(again), already: true };
+    }
+    throw err;
+  }
+  return { subscriber: { ...subscriber, createdAt: subscriber.createdAt.toISOString() }, already: false };
+}
+async function getSubscribers() {
+  if (!isMongo()) return readSubscribersJson();
+  return (await Subscriber.find().sort({ id: 1 }).lean()).map(s => toPlain(s));
+}
+
 // --------------------------------------------------------------- Orders ---
 async function getOrders() {
   await ensureOrderCodes();
@@ -586,6 +643,8 @@ module.exports = {
   addCollection,
   updateCollection,
   deleteCollection,
+  addSubscriber,
+  getSubscribers,
   getOrders,
   addOrder,
   updateOrder,

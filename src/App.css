@@ -325,6 +325,9 @@
 .fi-subscribe-form input { flex: 1; min-width: 0; padding: 13px 14px; border: 1px solid #ccc; border-right: 0; border-radius: 2px 0 0 2px; font-size: 14px; background: #fff; }
 .fi-subscribe-form button { background: var(--fi-button, #3a0f14); color: #fff; border: 0; border-radius: 0 2px 2px 0; padding: 13px 22px; letter-spacing: .12em; font-size: 13px; }
 .fi-sub-msg { flex-basis: 100%; text-align: left; }
+.fi-sub-msg.fi-sub-ok { color: #ecd096; }
+.fi-sub-msg.fi-sub-err { color: #f0a0a0; }
+.fi-subscribe-form button:disabled { opacity: .6; cursor: wait; }
 .fi-footer-new { background: var(--fi-primary, #3a0f14); color: var(--fi-cream, #f6efe6); border-top: 0; text-align: left; padding: 36px 28px 22px; }
 .fi-footer-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; max-width: 1100px; margin: 0 auto; }
 .fi-footer-brand { display: flex; align-items: center; gap: 10px; }
@@ -684,10 +687,12 @@
   transition: .25s;
 }
 .fi-nav a:hover { color: #f4ecdd; background: rgba(255,250,238,.10); }
+.fi-nav a.active { color: #f4ecdd; background: rgba(255,250,238,.10); }
 /* Desktop header Track Your Order — between the centred logo and the
    Bag, styled exactly like the other header menu items (.fi-nav a). */
 .fi-header-track { flex: none; color: rgba(244,236,221,.62); font-size: .82rem; font-weight: 600; letter-spacing: .04em; text-decoration: none; padding: 9px 13px; border-radius: 999px; transition: .25s; white-space: nowrap; }
 .fi-header-track:hover { color: #f4ecdd; background: rgba(255,250,238,.10); }
+.fi-header-track.active { color: #f4ecdd; background: rgba(255,250,238,.10); }
 /* Brand: gold-ringed FI monogram + serif wordmark + gold subline,
    exactly like the preview's .brand. */
 .fi-mark {
@@ -760,6 +765,7 @@
 }
 .fi-mobile-menu a, .fi-mobile-menu button { color: rgba(244,236,221,.62); border-radius: 14px; }
 .fi-mobile-menu a:hover, .fi-mobile-menu button:hover { background: rgba(255,250,238,.09); color: #f4ecdd; }
+.fi-mobile-menu a.active { background: rgba(255,250,238,.09); color: #f4ecdd; }
 .fi-mobile-menu p { color: rgba(244,236,221,.38); }
 .fi-mobile-bag { color: #f4ecdd !important; border-top: 1px solid rgba(255,244,214,.22) !important; }
 
@@ -1480,6 +1486,7 @@
     transition: .25s;
   }
   .fi-bottom-nav a:hover, .fi-bottom-nav a:active { color: #f4ecdd; background: rgba(255,250,238,.10); }
+  .fi-bottom-nav a.active { color: #f4ecdd; background: rgba(255,250,238,.10); }
   .fi-bottom-bag {
     position: relative;
     border: none;
