@@ -98,17 +98,18 @@ function logRejection(kind, rej) {
 async function register(number) {
   const { httpStatus, data } = await call17('/register', [{ number }]);
   if (httpStatus === 401 || (data && data.code === -18010002)) {
-    throw fail('The 17TRACK key was rejected — check TRACK17_API_KEY in Render.', 502, number);
+    console.error('[track17] 17TRACK rejected the key', { httpStatus });
+    throw fail('Could not check tracking just now — please check the number and try again.', 502, number);
   }
   if (httpStatus === 429) {
     throw fail('Tracking is busy just now — please try again in a minute.', 502, number);
   }
   if (!data || typeof data !== 'object') {
-    throw fail('17TRACK could not be reached just now — please try again in a minute.', 502, number);
+    throw fail('Could not check tracking just now — please check the number and try again.', 502, number);
   }
   if (data.code !== 0) {
     console.error('[track17] register failed', { httpStatus, code: data.code });
-    throw fail('17TRACK could not be reached just now — please try again in a minute.', 502, number);
+    throw fail('Could not check tracking just now — please check the number and try again.', 502, number);
   }
   const rejected = (data.data && Array.isArray(data.data.rejected)) ? data.data.rejected : [];
   const rej = rejected.find(r => String(r.number || '').toUpperCase() === number);
@@ -117,10 +118,10 @@ async function register(number) {
     const code = rej.error.code;
     if (code === -18019901) return; // already registered — fine
     if (code === -18019903) {
-      throw fail('17TRACK could not work out which carrier this number belongs to — check the number and try again.', 404, number);
+      throw fail('Could not work out which carrier this number belongs to — check the number and try again.', 404, number);
     }
     if (code === -18019902) return; // oddly worded "not registered" on register — retry via gettrackinfo below
-    throw fail('17TRACK could not register that number — check it and try again.', 404, number);
+    throw fail('Could not check tracking just now — please check the number and try again.', 404, number);
   }
 }
 
@@ -203,16 +204,17 @@ async function getTrackInfo(number) {
   try {
     ({ httpStatus, data } = await call17('/gettrackinfo', [{ number }]));
   } catch (err) {
-    throw fail('17TRACK could not be reached just now — please try again in a minute.', 502, number);
+    throw fail('Could not check tracking just now — please check the number and try again.', 502, number);
   }
   if (httpStatus === 401 || (data && data.code === -18010002)) {
-    throw fail('The 17TRACK key was rejected — check TRACK17_API_KEY in Render.', 502, number);
+    console.error('[track17] 17TRACK rejected the key', { httpStatus });
+    throw fail('Could not check tracking just now — please check the number and try again.', 502, number);
   }
   if (httpStatus === 429) {
     throw fail('Tracking is busy just now — please try again in a minute.', 502, number);
   }
   if (!data || data.code !== 0 || !data.data) {
-    throw fail('17TRACK could not be reached just now — please try again in a minute.', 502, number);
+    throw fail('Could not check tracking just now — please check the number and try again.', 502, number);
   }
   const accepted = Array.isArray(data.data.accepted) ? data.data.accepted : [];
   const entry = accepted.find(a => String(a.number || '').toUpperCase() === number) || accepted[0];
@@ -262,7 +264,7 @@ async function track(rawNumber) {
   // Only "not registered" (-18019902) earns a register attempt.
   // Any other rejection means 17TRACK has no record of the number.
   if (!first.rejected || !first.rejected.error || first.rejected.error.code !== -18019902) {
-    throw fail('17TRACK has no record of that number yet — it may be too new, or check the number and try again.', 404, number);
+    throw fail('There is no record of that number yet — it may be too new, or check the number and try again.', 404, number);
   }
   // Step 2: register, best effort. If register rejects, do NOT throw
   // its error — fall through to the second lookup below, which
@@ -280,7 +282,7 @@ async function track(rawNumber) {
   if (second.rejected && second.rejected.error && second.rejected.error.code === -18019902) {
     return pendingSyncResult(number);
   }
-  throw fail('17TRACK has no record of that number yet — it may be too new, or check the number and try again.', 404, number);
+  throw fail('There is no record of that number yet — it may be too new, or check the number and try again.', 404, number);
 }
 
 module.exports = { track, cleanNumber, isConfigured, uspsTrackingUrl };

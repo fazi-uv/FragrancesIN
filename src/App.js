@@ -575,7 +575,7 @@ export default function App() {
             <button type="submit" disabled={trackLoading}>{trackLoading ? 'Checking…' : 'Track'}</button>
           </form>
           {trackErr && <p className="fi-track-err">{trackErr}</p>}
-          {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — the shop is connecting its free 17TRACK account.</p>}
+          {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — please try again in a little while.</p>}
           {trackResult && trackResult.status && (
             <div className="fi-track-result">
               <p className="fi-track-status"><strong>{trackResult.status}</strong></p>
@@ -646,7 +646,7 @@ export default function App() {
               <button type="submit" disabled={trackLoading}>{trackLoading ? 'Checking…' : 'Track'}</button>
             </form>
             {trackErr && <p className="fi-track-err">{trackErr}</p>}
-            {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — the shop is connecting its free 17TRACK account.</p>}
+            {trackNotConfigured && <p className="fi-track-note">Live tracking is still being set up — please try again in a little while.</p>}
             {trackResult && trackResult.status && (
               <div className="fi-track-result">
                 <p className="fi-track-status"><strong>{trackResult.status}</strong></p>
