@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { products as localProducts } from './data/products';
-import { productPhoto } from './previewImages';
+import { productPhoto, collectionPhoto } from './previewImages';
 import Admin from './Admin';
 import { normalizeSections, CustomSectionsAt } from './CustomSections';
 import './App.css';
@@ -683,10 +683,11 @@ export default function App() {
         <div className="fi-collections-grid">
           {collections.map(c => {
             const count = visible.filter(p => (p.collection || '') === c.name).length;
+            const photo = collectionPhoto(c);
             return (
               <article key={c.id} className="fi-collection-card" onClick={() => { setFilter(c.name); document.getElementById('shop')?.scrollIntoView(); }}>
-                {c.image ? (
-                  <div className="fi-collection-photo"><img src={c.image.startsWith('http') ? c.image : `https://fragrancesin.onrender.com${c.image}`} alt={c.name} /></div>
+                {photo ? (
+                  <div className="fi-collection-photo"><img src={photo} alt={c.name} /></div>
                 ) : (
                   <div className="fi-collection-photo fi-collection-tile"><span>FI</span></div>
                 )}

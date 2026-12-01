@@ -26,6 +26,15 @@ const files = [
   ['spotlight.webp.b64', 'spotlight.webp'],
   ['tall.webp.b64', 'tall.webp'],
   ['uncapped.webp.b64', 'uncapped.webp'],
+  // Shop-by-Collection photos (generated 1 Dec 2026). The admin
+  // uploads for these collections lived on Render's free disk and
+  // were lost on a restart, so the photos now ship with the site
+  // like the product photos above, decoded into
+  // public/images/collections/ at build time.
+  ['media-generation-best-sellers-collection-0-2fd4f7c9-b1bd-4a06-9ae0-073e209134a9.webp.b64', 'collections/media-generation-best-sellers-collection-0-2fd4f7c9-b1bd-4a06-9ae0-073e209134a9.webp'],
+  ['media-generation-new-arrivals-collection-0-20cafa87-9a11-4b6d-be2d-82f9a9407b49.webp.b64', 'collections/media-generation-new-arrivals-collection-0-20cafa87-9a11-4b6d-be2d-82f9a9407b49.webp'],
+  ['media-generation-luxury-collection-0-5f045f6c-e2ef-4f10-9650-0fb0f9e6203f.webp.b64', 'collections/media-generation-luxury-collection-0-5f045f6c-e2ef-4f10-9650-0fb0f9e6203f.webp'],
+  ['media-generation-signature-collection-0-2d769b6b-4975-4369-b25a-1bde06c50fb0.webp.b64', 'collections/media-generation-signature-collection-0-2d769b6b-4975-4369-b25a-1bde06c50fb0.webp'],
 ];
 
 const srcDir = path.join(__dirname, 'photos');
@@ -34,6 +43,8 @@ fs.mkdirSync(outDir, { recursive: true });
 
 for (const [b64Name, outName] of files) {
   const b64 = fs.readFileSync(path.join(srcDir, b64Name), 'utf8').trim();
-  fs.writeFileSync(path.join(outDir, outName), Buffer.from(b64, 'base64'));
+  const outPath = path.join(outDir, outName);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, Buffer.from(b64, 'base64'));
   console.log(`photo: wrote public/images/${outName}`);
 }

@@ -10,6 +10,30 @@ export const PREVIEW_IMAGES = {
   10: '/images/uncapped.webp',
 };
 
+// The four Shop-by-Collection photos, shipped with the site (see
+// scripts/decode-photos.js). The admin uploads for these collections
+// were stored as '/uploads/…' on Render's free disk and were lost
+// when Render restarted, so a stored '/uploads/…' image is dead —
+// the matching shipped photo is shown instead. A pasted http(s)
+// link always wins, so a collection image set by link still shows.
+export const COLLECTION_IMAGES = {
+  1: '/images/collections/media-generation-best-sellers-collection-0-2fd4f7c9-b1bd-4a06-9ae0-073e209134a9.webp',
+  2: '/images/collections/media-generation-new-arrivals-collection-0-20cafa87-9a11-4b6d-be2d-82f9a9407b49.webp',
+  3: '/images/collections/media-generation-luxury-collection-0-5f045f6c-e2ef-4f10-9650-0fb0f9e6203f.webp',
+  4: '/images/collections/media-generation-signature-collection-0-2d769b6b-4975-4369-b25a-1bde06c50fb0.webp',
+};
+
+// Full image URL for a collection: a pasted http(s) link first, then
+// the shipped photo for a dead '/uploads/…' file (or for a
+// collection with no image stored), otherwise the stored value
+// resolved through resolveImage like before.
+export function collectionPhoto(c, resolveImage) {
+  if (!c) return '';
+  if (c.image && c.image.startsWith('http')) return c.image;
+  if (!c.image || c.image.startsWith('/uploads/')) return COLLECTION_IMAGES[c.id] || '';
+  return resolveImage ? resolveImage(c.image) : c.image;
+}
+
 // Full image URL for a product: its own image first (resolved through
 // resolveImage, e.g. the backend API prefix for uploads), otherwise
 // its approved preview photo, otherwise '' (shade-bottle fallback).
