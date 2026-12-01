@@ -17,11 +17,18 @@
 //   Base: https://api.17track.net/track/v2.4
 //   Auth: header "17token: <key>", Content-Type: application/json,
 //         every call is a POST with a JSON array body.
-//   Flow: POST /register [{ number }] first (carrier auto-detected;
-//         a number already registered answers -18019901, which is
-//         fine), then POST /gettrackinfo [{ number }].
+//   Flow: POST /gettrackinfo [{ number }] FIRST — a number already
+//         tracked by 17TRACK (e.g. checked on 17track.net) answers
+//         here and must never be blocked by the register step.
+//         Only if gettrackinfo rejects with -18019902 (not
+//         registered) do we POST /register [{ number }] (carrier
+//         auto-detected; a number already registered answers
+//         -18019901, which is fine), then call /gettrackinfo again.
+//         If that register then rejects, we do NOT throw its error —
+//         we fall through to the second gettrackinfo result (the
+//         existing no-record / pendingSync handling).
 //         Note: /getRealTimeTrackInfo does NOT support USPS, so the
-//         register + gettrackinfo flow is the right one for USPS.
+//         gettrackinfo flow is the right one for USPS.
 //   Reply: { code: 0, data: { accepted: [{ number, carrier,
 //         track_info: { latest_status: { status, sub_status },
 //         latest_event, time_metrics: { estimated_delivery_date:
@@ -78,6 +85,13 @@ async function call17(endpoint, body) {
   return { httpStatus: res.status, data };
 }
 
+// Log a raw 17TRACK rejection (code + message only — never the API
+// key) so the exact code is visible in Render logs next time.
+function logRejection(kind, rej) {
+  const err = (rej && rej.error && typeof rej.error === 'object') ? rej.error : {};
+  console.error('[track17] %s rejected', kind, { code: err.code, message: err.message });
+}
+
 // Register the number with 17TRACK (consumes one quota unit per new
 // number; re-registering an already-registered number is free and
 // answers -18019901, which we treat as success).
@@ -93,11 +107,13 @@ async function register(number) {
     throw fail('17TRACK could not be reached just now — please try again in a minute.', 502, number);
   }
   if (data.code !== 0) {
+    console.error('[track17] register failed', { httpStatus, code: data.code });
     throw fail('17TRACK could not be reached just now — please try again in a minute.', 502, number);
   }
   const rejected = (data.data && Array.isArray(data.data.rejected)) ? data.data.rejected : [];
   const rej = rejected.find(r => String(r.number || '').toUpperCase() === number);
   if (rej && rej.error) {
+    logRejection('register', rej);
     const code = rej.error.code;
     if (code === -18019901) return; // already registered — fine
     if (code === -18019903) {
@@ -178,26 +194,11 @@ function normalizeTracking(entry, number) {
   };
 }
 
-async function track(rawNumber) {
-  const number = cleanNumber(rawNumber);
-  if (!number) {
-    throw fail('That does not look like a tracking number — check it and try again.', 400, String(rawNumber || ''));
-  }
-  if (!isConfigured()) {
-    const err = fail('Live tracking is not set up yet on the shop.', 503, number);
-    err.configured = false;
-    throw err;
-  }
-  if (typeof fetch !== 'function') {
-    throw fail('Live tracking is unavailable right now — please try the USPS site.', 502, number);
-  }
-  // Step 1: register (idempotent — already-registered is fine).
-  try {
-    await register(number);
-  } catch (err) {
-    throw err;
-  }
-  // Step 2: fetch the details.
+// One /gettrackinfo lookup. Returns { entry } when 17TRACK has the
+// number, or { rejected } (the rejected entry, if any) when it does
+// not — the caller decides what that means. Transport, auth and
+// rate-limit failures still throw, as before.
+async function getTrackInfo(number) {
   let httpStatus, data;
   try {
     ({ httpStatus, data } = await call17('/gettrackinfo', [{ number }]));
@@ -215,28 +216,71 @@ async function track(rawNumber) {
   }
   const accepted = Array.isArray(data.data.accepted) ? data.data.accepted : [];
   const entry = accepted.find(a => String(a.number || '').toUpperCase() === number) || accepted[0];
-  if (!entry) {
-    const rejected = Array.isArray(data.data.rejected) ? data.data.rejected : [];
-    const rej = rejected.find(r => String(r.number || '').toUpperCase() === number);
-    if (rej && rej.error && rej.error.code === -18019902) {
-      // Registered a moment ago, but the carrier has not synced yet —
-      // 17TRACK usually has results within seconds to a few minutes.
-      return {
-        trackingNumber: number,
-        carrier: 'USPS',
-        status: STATUS_LABELS.NotFound,
-        statusCode: 'NotFound',
-        subStatus: '',
-        expectedDelivery: '',
-        events: [],
-        configured: true,
-        uspsUrl: uspsTrackingUrl(number),
-        pendingSync: true,
-      };
-    }
+  if (entry) return { entry };
+  const rejected = Array.isArray(data.data.rejected) ? data.data.rejected : [];
+  const rej = rejected.find(r => String(r.number || '').toUpperCase() === number);
+  if (rej && rej.error) logRejection('gettrackinfo', rej);
+  return { rejected: rej || null };
+}
+
+// Registered a moment ago, but the carrier has not synced yet —
+// 17TRACK usually has results within seconds to a few minutes.
+function pendingSyncResult(number) {
+  return {
+    trackingNumber: number,
+    carrier: 'USPS',
+    status: STATUS_LABELS.NotFound,
+    statusCode: 'NotFound',
+    subStatus: '',
+    expectedDelivery: '',
+    events: [],
+    configured: true,
+    uspsUrl: uspsTrackingUrl(number),
+    pendingSync: true,
+  };
+}
+
+async function track(rawNumber) {
+  const number = cleanNumber(rawNumber);
+  if (!number) {
+    throw fail('That does not look like a tracking number — check it and try again.', 400, String(rawNumber || ''));
+  }
+  if (!isConfigured()) {
+    const err = fail('Live tracking is not set up yet on the shop.', 503, number);
+    err.configured = false;
+    throw err;
+  }
+  if (typeof fetch !== 'function') {
+    throw fail('Live tracking is unavailable right now — please try the USPS site.', 502, number);
+  }
+  // Step 1: look the number up first. A number already tracked by
+  // 17TRACK answers here and must never be blocked by register.
+  const first = await getTrackInfo(number);
+  if (first.entry) {
+    return { ...normalizeTracking(first.entry, number), configured: true, uspsUrl: uspsTrackingUrl(number) };
+  }
+  // Only "not registered" (-18019902) earns a register attempt.
+  // Any other rejection means 17TRACK has no record of the number.
+  if (!first.rejected || !first.rejected.error || first.rejected.error.code !== -18019902) {
     throw fail('17TRACK has no record of that number yet — it may be too new, or check the number and try again.', 404, number);
   }
-  return { ...normalizeTracking(entry, number), configured: true, uspsUrl: uspsTrackingUrl(number) };
+  // Step 2: register, best effort. If register rejects, do NOT throw
+  // its error — fall through to the second lookup below, which
+  // decides the outcome (a result, pendingSync, or no-record).
+  try {
+    await register(number);
+  } catch (err) {
+    console.error('[track17] register failed before retry', { number, status: err.status, message: err.message });
+  }
+  // Step 3: fetch the details again.
+  const second = await getTrackInfo(number);
+  if (second.entry) {
+    return { ...normalizeTracking(second.entry, number), configured: true, uspsUrl: uspsTrackingUrl(number) };
+  }
+  if (second.rejected && second.rejected.error && second.rejected.error.code === -18019902) {
+    return pendingSyncResult(number);
+  }
+  throw fail('17TRACK has no record of that number yet — it may be too new, or check the number and try again.', 404, number);
 }
 
 module.exports = { track, cleanNumber, isConfigured, uspsTrackingUrl };
