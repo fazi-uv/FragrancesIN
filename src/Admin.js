@@ -368,6 +368,14 @@ export default function Admin({ onBack }) {
   // just picked (shown while it uploads), and whether the link failed.
   const [colLocalPreview, setColLocalPreview] = useState('');
   const [colImgErr, setColImgErr] = useState(false);
+  // Per-collection section image drafts: a pasted link (or uploaded
+  // URL) for one collection, a local preview while its file uploads,
+  // and whether that file is uploading. Plus which products are
+  // mid-save when clicked in/out of a collection.
+  const [colImgDraft, setColImgDraft] = useState({});
+  const [colImgLocal, setColImgLocal] = useState({});
+  const [colImgSaving, setColImgSaving] = useState({});
+  const [colAssigning, setColAssigning] = useState([]);
   const [orders, setOrders] = useState([]);
   const [orderStatusFilter, setOrderStatusFilter] = useState('All');
   const [orderSearch, setOrderSearch] = useState('');
@@ -830,7 +838,70 @@ export default function Admin({ onBack }) {
     if (!res.ok) { setColMsg('Could not delete the collection — try again.'); return; }
     setColMsg(`"${c.name}" collection deleted.`);
     if (colForm.id === c.id) { setColForm(EMPTY_COLLECTION); clearCollectionPreview(); }
+    setColImgDraft(m => { const next = { ...m }; delete next[c.id]; return next; });
+    setColImgLocal(m => { const next = { ...m }; if (next[c.id]) URL.revokeObjectURL(next[c.id]); delete next[c.id]; return next; });
     loadCollections(); load();
+  };
+
+  // Click a product into / out of a collection, right from the
+  // collection section. Only the product's `collection` field changes —
+  // name, price and everything else stay as they are. The list updates
+  // straight away and rolls back if the save fails, so a failed save
+  // never leaves the wrong products on screen.
+  const assignProductToCollection = async (p, collectionName) => {
+    const prev = p.collection || '';
+    if (prev === collectionName) return;
+    setColAssigning(ids => [...ids, p.id]);
+    setProducts(list => list.map(x => x.id === p.id ? { ...x, collection: collectionName } : x));
+    try {
+      const res = await fetch(`${API_URL}/api/products/${p.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers() }, body: JSON.stringify({ collection: collectionName }) });
+      if (res.status === 401) {
+        setProducts(list => list.map(x => x.id === p.id ? { ...x, collection: prev } : x));
+        setColMsg('Not authorised — log out and log in again with the current password.');
+        setColAssigning(ids => ids.filter(id => id !== p.id));
+        return;
+      }
+      if (!res.ok) throw new Error('Save failed');
+      const updated = await res.json();
+      setProducts(list => list.map(x => x.id === updated.id ? norm(updated) : x));
+      setColMsg(collectionName ? `"${p.name}" added to "${collectionName}".` : `"${p.name}" removed from its collection.`);
+    } catch {
+      setProducts(list => list.map(x => x.id === p.id ? { ...x, collection: prev } : x));
+      setColMsg('Could not save — try again.');
+    }
+    setColAssigning(ids => ids.filter(id => id !== p.id));
+  };
+
+  // Change a collection's image from inside its own section: upload a
+  // file (shown instantly, then saved to the backend) or paste a link
+  // and press Save image. Nothing else about the collection changes.
+  const saveSectionCollectionImage = async (c, image) => {
+    try {
+      const res = await fetch(`${API_URL}/api/collections/${c.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers() }, body: JSON.stringify({ image }) });
+      if (res.status === 401) { setColMsg('Not authorised — log out and log in again with the current password.'); return; }
+      if (!res.ok) throw new Error('Save failed');
+      const updated = await res.json();
+      setCollections(list => list.map(x => String(x.id) === String(updated.id) ? updated : x));
+      setColImgDraft(m => { const next = { ...m }; delete next[c.id]; return next; });
+      setColMsg(`Image saved for "${c.name}".`);
+    } catch { setColMsg('Could not save the image — try again.'); }
+  };
+
+  const pickSectionCollectionImage = async (c, file) => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setColImgLocal(m => ({ ...m, [c.id]: url }));
+    setColImgSaving(m => ({ ...m, [c.id]: true }));
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await fetch(`${API_URL}/api/upload`, { method: 'POST', headers: headers(), body: fd });
+      if (!res.ok) throw new Error('Upload failed');
+      const data = await res.json();
+      await saveSectionCollectionImage(c, data.url);
+    } catch { setColMsg('Image upload failed. Try a smaller JPG/PNG, or paste an image link instead.'); }
+    setColImgSaving(m => ({ ...m, [c.id]: false }));
+    setColImgLocal(m => { const next = { ...m }; if (next[c.id]) URL.revokeObjectURL(next[c.id]); delete next[c.id]; return next; });
   };
 
   const exportCsv = () => {
@@ -1735,7 +1806,7 @@ export default function Admin({ onBack }) {
         {tab === 'collections' && (
           <div>
             <h2>{colForm.id ? `Edit — ${colForm.name}` : 'Collections'}</h2>
-            <p>Group your products into collections — for example Best Sellers, New Arrivals or Luxury. Pick a collection on a product in Add/Edit Product and it shows under that collection in the shop. Renaming a collection renames it on its products; deleting one leaves its products live in the shop, under "All".</p>
+            <p>Group your products into collections — for example Best Sellers, New Arrivals or Luxury. Type a collection name above to create it, then click a product under its section to add it — click × on a product already in it to take it out. Renaming a collection renames it on its products; deleting one leaves its products live in the shop, under "All".</p>
             <form className="fi-admin-form" onSubmit={saveCollection}>
               <input placeholder="Collection name, e.g. Best Sellers" value={colForm.name} onChange={e => setColForm({ ...colForm, name: e.target.value })} />
               <textarea placeholder="Description — a short line shown on the collection card in the shop (optional)" rows="3" value={colForm.description} onChange={e => setColForm({ ...colForm, description: e.target.value })} />
@@ -1750,17 +1821,57 @@ export default function Admin({ onBack }) {
             {colMsg && <p className="fi-admin-msg">{colMsg}</p>}
             <h2>All collections ({collections.length})</h2>
             {collections.length === 0 ? <p>No collections yet — create your first one above.</p> : (
-              <ul className="fi-admin-list">{collections.map(c => {
-                const count = products.filter(p => (p.collection || '') === c.name).length;
+              collections.map(c => {
+                const inCol = products.filter(p => (p.collection || '') === c.name);
+                const notInCol = products.filter(p => (p.collection || '') !== c.name);
+                const draft = colImgDraft[c.id] !== undefined ? colImgDraft[c.id] : (c.image || '');
+                const img = colImgLocal[c.id] || (draft ? imgSrc(draft) : '');
                 return (
-                  <li key={c.id}>
-                    {c.image && <img className="fi-admin-thumb" src={imgSrc(c.image)} alt="" />}
-                    <strong>{c.name}</strong>{c.description ? ` — ${c.description}` : ''} <span className="fi-note">({count} product{count === 1 ? '' : 's'})</span>{' '}
-                    <button onClick={() => editCollection(c)}>Edit</button>{' '}
-                    <button onClick={() => deleteCollection(c)}>Delete</button>
-                  </li>
+                  <section key={c.id} className="fi-col-section" aria-label={`Collection ${c.name}`}>
+                    <div className="fi-col-head">
+                      {img ? <img className="fi-col-img" src={img} alt="" /> : <span className="fi-col-img fi-col-img-empty">FI</span>}
+                      <div className="fi-col-title">
+                        <h3>{c.name} <span className="fi-note">({inCol.length} product{inCol.length === 1 ? '' : 's'})</span></h3>
+                        {c.description ? <p>{c.description}</p> : null}
+                      </div>
+                      <div className="fi-col-actions">
+                        <button type="button" onClick={() => editCollection(c)}>Edit</button>{' '}
+                        <button type="button" onClick={() => deleteCollection(c)}>Delete</button>
+                      </div>
+                    </div>
+                    <div className="fi-col-imgrow">
+                      <label>Collection image
+                        <input type="file" accept="image/*" disabled={!!colImgSaving[c.id]} onChange={e => { pickSectionCollectionImage(c, e.target.files[0]); e.target.value = ''; }} />
+                      </label>
+                      <input placeholder="Or paste an image link (https://…)" value={draft} onChange={e => setColImgDraft(m => ({ ...m, [c.id]: e.target.value }))} aria-label={`Image link for ${c.name}`} />
+                      <button type="button" disabled={draft === (c.image || '') || !!colImgSaving[c.id]} onClick={() => saveSectionCollectionImage(c, draft)}>Save image</button>
+                      {colImgSaving[c.id] ? <span className="fi-note">Uploading…</span> : null}
+                    </div>
+                    <h4>Products in this collection</h4>
+                    {inCol.length === 0 ? <p className="fi-note">No products yet — click a product below to add it.</p> : (
+                      <ul className="fi-col-products">{inCol.map(p => (
+                        <li key={p.id} className="fi-col-product">
+                          {p.image ? <img src={imgSrc(p.image)} alt="" /> : null}
+                          <span><strong>{p.name}</strong><br />${p.price}</span>
+                          <button type="button" onClick={() => assignProductToCollection(p, '')} disabled={colAssigning.includes(p.id)} aria-label={`Remove ${p.name} from ${c.name}`}>×</button>
+                        </li>
+                      ))}</ul>
+                    )}
+                    <h4>Add products — click to add to "{c.name}"</h4>
+                    {notInCol.length === 0 ? <p className="fi-note">Every product is already in this collection.</p> : (
+                      <ul className="fi-col-products fi-col-picker">{notInCol.map(p => (
+                        <li key={p.id} className="fi-col-product">
+                          <button type="button" onClick={() => assignProductToCollection(p, c.name)} disabled={colAssigning.includes(p.id)}>
+                            {p.image ? <img src={imgSrc(p.image)} alt="" /> : null}
+                            <span><strong>{p.name}</strong><br />${p.price}{p.collection ? ` · in ${p.collection}` : ''}</span>
+                            <span className="fi-col-add">+ Add</span>
+                          </button>
+                        </li>
+                      ))}</ul>
+                    )}
+                  </section>
                 );
-              })}</ul>
+              })
             )}
             <p className="fi-note">Collections are saved on the backend in server/data/collections.json — on the Render free disk they can reset if Render restarts or redeploys, the same as products and the theme.</p>
           </div>

@@ -1709,3 +1709,46 @@
 .fi-img-preview img { display: block; max-width: 220px; width: 100%; border-radius: 12px; }
 .fi-img-preview-empty { margin: 0; font-size: 13px; color: rgba(244,236,221,.38); }
 .fi-img-preview-error { margin: 0; font-size: 13px; color: #f0b0b0; }
+
+/* ---- Collections tab: one section per collection (glass cards) ----
+   Each section shows the collection image, name, description and
+   count, its products with a remove button, and a click-to-add picker
+   of the products not in it. */
+.fi-col-section {
+  background: linear-gradient(135deg, rgba(255,250,238,.10), rgba(255,250,238,.04));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255,244,214,.18);
+  border-radius: 16px;
+  padding: 18px;
+  margin: 16px 0;
+  box-shadow: inset 0 1px 0 rgba(255,252,240,.45), 0 24px 60px rgba(0,0,0,.42);
+}
+.fi-col-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.fi-col-img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(255,244,214,.25); flex: none; }
+.fi-col-img-empty { display: inline-flex; align-items: center; justify-content: center; background: #3a0f14; color: #ecd096; font-family: "Cormorant Garamond", Georgia, serif; font-size: 24px; letter-spacing: .1em; }
+.fi-col-title { flex: 1; min-width: 160px; }
+.fi-col-title h3 { margin: 0 0 4px; color: #f4ecdd; font-size: 20px; }
+.fi-col-title p { margin: 0; color: rgba(244,236,221,.62); font-size: 14px; }
+.fi-col-actions { display: flex; gap: 8px; }
+.fi-col-actions button { padding: 8px 14px; border-radius: 8px; background: rgba(255,250,238,.07); border: 1px solid rgba(255,244,214,.25); color: #f4ecdd; cursor: pointer; font-size: 14px; }
+.fi-col-section h4 { margin: 18px 0 10px; color: #ecd096; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+.fi-col-imgrow { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.fi-col-imgrow label { color: rgba(244,236,221,.62); font-size: 13px; display: grid; gap: 6px; }
+.fi-col-imgrow input[type="file"] { color: rgba(244,236,221,.62); font-size: 13px; }
+.fi-col-imgrow input[type="text"], .fi-col-imgrow input:not([type]) { flex: 1; min-width: 200px; padding: 10px 12px; border: 1px solid rgba(255,244,214,.18); border-radius: 10px; background: rgba(255,250,238,.07); color: #f4ecdd; font-size: 14px; }
+.fi-col-imgrow button { padding: 10px 16px; border-radius: 8px; background: linear-gradient(160deg, #f3dfae, #c9a35c 55%, #a37f3a); border: 1px solid transparent; color: #171208; font-weight: 700; cursor: pointer; font-size: 14px; }
+.fi-col-imgrow button:disabled { opacity: .45; cursor: default; }
+.fi-col-products { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.fi-col-product { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid rgba(255,244,214,.14); border-radius: 12px; background: rgba(255,250,238,.05); color: #f4ecdd; font-size: 14px; }
+.fi-col-product img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex: none; }
+.fi-col-product > span { flex: 1; min-width: 0; }
+.fi-col-product > span strong { font-size: 14px; }
+.fi-col-product > button[aria-label] { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,120,120,.45); background: transparent; color: #f0b0b0; font-size: 16px; line-height: 1; cursor: pointer; }
+.fi-col-product > button[aria-label]:disabled { opacity: .45; cursor: default; }
+.fi-col-picker .fi-col-product { padding: 0; }
+.fi-col-picker .fi-col-product button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; background: none; border: 0; color: #f4ecdd; cursor: pointer; text-align: left; font-size: 14px; font-family: inherit; border-radius: 12px; }
+.fi-col-picker .fi-col-product button:hover { background: rgba(255,250,238,.08); }
+.fi-col-picker .fi-col-product button:disabled { opacity: .45; cursor: default; }
+.fi-col-picker .fi-col-product button > span { flex: 1; min-width: 0; }
+.fi-col-add { flex: none; color: #ecd096; font-weight: 700; font-size: 13px; white-space: nowrap; }
