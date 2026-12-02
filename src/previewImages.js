@@ -5,9 +5,9 @@
 // always wins; otherwise the preview photo for that id is shown.
 export const PREVIEW_IMAGES = {
   1: '/images/armani-code.png', 2: '/images/chanel-no5.png', 3: '/images/miss-dior.png',
-  4: '/images/coco-mademoiselle.png', 5: '/images/eternity-for-women.png', 6: '/images/goldcap.webp',
-  7: '/images/beige.webp', 8: '/images/rose.jpg', 9: '/images/rosegold.webp',
-  10: '/images/uncapped.webp',
+  4: '/images/coco-mademoiselle.png', 5: '/images/eternity-for-women.png', 6: '/images/dior-sauvage.webp',
+  7: '/images/versace-eros.webp', 8: '/images/armani-swyi.webp', 9: '/images/lancome-lveb.webp',
+  10: '/images/ysl-libre.webp',
 };
 
 // The four Shop-by-Collection photos, shipped with the site (see

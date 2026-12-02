@@ -14,6 +14,14 @@ const files = [
   ['coco-mademoiselle.png.b64', 'coco-mademoiselle.png'],
   ['miss-dior.png.b64', 'miss-dior.png'],
   ['eternity-for-women.png.b64', 'eternity-for-women.png'],
+  // Products 6-10 (Amazon picks, regenerated 2 Dec 2026 — bottle
+  // unchanged, background redesigned to the store's luxury golden
+  // look). Shipped as base64 like the other product photos.
+  ['dior-sauvage.webp.b64', 'dior-sauvage.webp'],
+  ['versace-eros.webp.b64', 'versace-eros.webp'],
+  ['armani-swyi.webp.b64', 'armani-swyi.webp'],
+  ['lancome-lveb.webp.b64', 'lancome-lveb.webp'],
+  ['ysl-libre.webp.b64', 'ysl-libre.webp'],
   ['beige.webp.b64', 'beige.webp'],
   ['bokeh.jpg.b64', 'bokeh.jpg'],
   ['dark.webp.b64', 'dark.webp'],
