@@ -123,11 +123,16 @@ export default function App() {
   // effect below). A manual satellite tap resets the timer because the
   // effect re-runs whenever featuredId changes.
   const [heroHover, setHeroHover] = useState(false);
-  // Click spray: golden mist bursts at the cursor + a soft spray sound.
+  // Click spray: golden mist bursts at the cursor + a spray sound +
+  // a vibration where the device supports it.
   const [sprays, setSprays] = useState([]);
   const sprayIdRef = useRef(0);
   const sprayTimersRef = useRef([]);
   const sprayAudioRef = useRef(null);
+  const sprayNoiseRef = useRef(null);
+  const sprayDownRef = useRef(null);
+  const sprayLastRef = useRef(0);
+  const sprayLastPointerRef = useRef(0);
   const headerRef = useRef(null);
   const navRef = useRef(null);
   const logoRef = useRef(null);
@@ -516,45 +521,117 @@ export default function App() {
     }, 4000);
     return () => clearInterval(t);
   }, [visibleIds, visible.length, theme.heroImage, heroHover, featuredId]);
-  // Perfume-spray sound: a short, quiet filtered-noise burst
-  // synthesised with WebAudio — no audio file. The context is created
-  // lazily on the first click, so it only ever plays as a result of a
-  // user gesture.
-  const playSpraySound = () => {
+  // Perfume-spray sound: a short filtered-noise "pssh" synthesised
+  // with WebAudio — no audio file. Two layers: a bright high hiss
+  // plus a lower whoosh, louder and longer than before.
+  //
+  // WHY THE OLD SOUND WAS SILENT ON iPHONE: the old code called
+  // ctx.resume() without awaiting it and started the noise source
+  // immediately, while the AudioContext was still suspended — iOS
+  // Safari discards sound scheduled while suspended, so the tap
+  // stayed silent. This version AWAITS resume() before scheduling
+  // anything, and the context is also unlocked on pointerdown (the
+  // gesture itself), so by the time the tap lands it is running.
+  // One more iPhone gotcha, outside our control: if the hardware
+  // silent switch is ON, Safari plays no WebAudio at all — the
+  // user must switch it off and turn the volume up.
+  const ensureSprayAudio = async () => {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+      if (!AC) return null;
       const ctx = sprayAudioRef.current || (sprayAudioRef.current = new AC());
-      if (ctx.state === 'suspended') void ctx.resume();
-      const dur = 0.28;
-      const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 5200;
-      filter.Q.value = 0.8;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      src.start();
+      // Await the resume — this is the fix for the silent iPhone taps.
+      if (ctx.state === 'suspended') await ctx.resume();
+      if (!sprayNoiseRef.current) {
+        const dur = 0.5;
+        const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+        sprayNoiseRef.current = buffer;
+      }
+      return ctx;
+    } catch (err) { return null; }
+  };
+  const playSpraySound = async () => {
+    const ctx = await ensureSprayAudio();
+    if (!ctx || !sprayNoiseRef.current) return;
+    try {
+      const t = ctx.currentTime + 0.01;
+      const layers = [
+        { freq: 5800, q: 0.7, peak: 0.22, dur: 0.42 },
+        { freq: 1700, q: 0.6, peak: 0.11, dur: 0.5 },
+      ];
+      layers.forEach(({ freq, q, peak, dur }) => {
+        const src = ctx.createBufferSource();
+        src.buffer = sprayNoiseRef.current;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = freq;
+        filter.Q.value = q;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(peak, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(t);
+        src.stop(t + dur + 0.05);
+      });
     } catch (err) { /* spray stays silent — the mist still shows */ }
   };
-  // Click spray: a golden mist burst at the cursor on any click on
-  // the storefront. The mist element is pointer-events:none and
-  // removes itself after its animation, so it can never block a click.
-  const handleSpray = (e) => {
-    playSpraySound();
+  // Click spray: a golden mist burst at the tap point on the
+  // storefront, plus sound and a vibration where supported.
+  // Tap detection uses pointerdown/pointerup so a scroll/drag does
+  // NOT spray (only a real tap, finger moved < 14px), and the audio
+  // context is unlocked on pointerdown — inside the user gesture.
+  // onClick is kept only as a fallback for browsers without pointer
+  // events; it is skipped when a pointer tap just fired.
+  const fireSpray = (x, y) => {
+    sprayLastRef.current = Date.now();
+    void playSpraySound();
+    // Vibration: works on Android Chrome; iOS Safari does NOT
+    // implement navigator.vibrate at all, so on iPhone there is no
+    // web vibration — the big visible burst is the feedback there.
+    try { if (navigator.vibrate) navigator.vibrate(18); } catch (err) { /* no haptics */ }
     const id = ++sprayIdRef.current;
-    setSprays(s => [...s.slice(-5), { id, x: e.clientX, y: e.clientY }]);
-    const t = setTimeout(() => setSprays(s => s.filter(p => p.id !== id)), 950);
+    const drops = Array.from({ length: 12 }, (_, i) => {
+      const angle = (i * 30 + (id % 3) * 11) * Math.PI / 180;
+      const dist = 52 + (i % 3) * 30 + (i % 2) * 12;
+      return {
+        dx: Math.round(Math.cos(angle) * dist),
+        dy: Math.round(Math.sin(angle) * dist),
+        size: 6 + (i % 3) * 3,
+        delay: (i % 4) * 0.02,
+      };
+    });
+    setSprays(s => [...s.slice(-5), { id, x, y, drops }]);
+    const t = setTimeout(() => setSprays(s => s.filter(p => p.id !== id)), 1250);
     sprayTimersRef.current.push(t);
+  };
+  const handleSprayDown = (e) => {
+    sprayDownRef.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+    // Unlock audio inside the gesture so the tap sound can play.
+    void ensureSprayAudio();
+  };
+  const handleSprayUp = (e) => {
+    const d = sprayDownRef.current;
+    sprayDownRef.current = null;
+    // A pointer interaction just happened (tap or drag) — the click
+    // that follows it must never fire a second spray, and a drag
+    // must never spray at all.
+    sprayLastPointerRef.current = Date.now();
+    if (!d) return;
+    const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+    if (moved < 14 && Date.now() - d.t < 600) fireSpray(e.clientX, e.clientY);
+  };
+  const handleSprayClick = (e) => {
+    // Fallback only, for browsers without pointer events: skip when
+    // a pointerdown/pointerup just happened (tap already sprayed,
+    // or this click is the tail of a drag/scroll).
+    if (Date.now() - sprayLastPointerRef.current < 500) return;
+    if (Date.now() - sprayLastRef.current < 400) return;
+    fireSpray(e.clientX, e.clientY);
   };
   useEffect(() => () => { sprayTimersRef.current.forEach(clearTimeout); }, []);
   // Bag count bump (preview .bag-count.bump, .45s).
@@ -616,9 +693,16 @@ export default function App() {
   };
 
   return (
-    <div className="fi" id="top" onClick={handleSpray} style={{ '--fi-primary': theme.colors.primary, '--fi-cream': theme.colors.cream, '--fi-gold': theme.colors.gold, '--fi-button': theme.colors.button }}>
+    <div className="fi" id="top" onPointerDown={handleSprayDown} onPointerUp={handleSprayUp} onClick={handleSprayClick} style={{ '--fi-primary': theme.colors.primary, '--fi-cream': theme.colors.cream, '--fi-gold': theme.colors.gold, '--fi-button': theme.colors.button }}>
       <div className="fi-spray-layer" aria-hidden="true">
-        {sprays.map(s => <span key={s.id} className="fi-spray" style={{ left: s.x, top: s.y }} />)}
+        {sprays.map(s => (
+          <span key={s.id} className="fi-spray" style={{ left: s.x, top: s.y }}>
+            <span className="fi-spray-cloud" />
+            {s.drops.map((d, i) => (
+              <i key={i} className="fi-spray-drop" style={{ '--dx': `${d.dx}px`, '--dy': `${d.dy}px`, width: d.size, height: d.size, animationDelay: `${d.delay}s` }} />
+            ))}
+          </span>
+        ))}
       </div>
       <div className="fi-scene" aria-hidden="true">
         <div className="fi-scene-photo" style={{ backgroundImage: 'url(/images/hero.jpg)' }} />

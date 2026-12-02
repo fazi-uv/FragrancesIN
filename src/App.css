@@ -1,4 +1,4 @@
-.fi { background: transparent; color: #f4ecdd; min-height: 100vh; }
+.fi { background: transparent; color: #f4ecdd; min-height: 100vh; touch-action: manipulation; }
 .fi-header { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid #e8e0d5; display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; }
 .fi-nav { display: flex; gap: 18px; align-items: center; flex: 1 1 auto; min-width: 0; } .fi-nav a { color: #111; text-decoration: none; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; flex: none; }
 .fi-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; cursor: pointer; background: none; border: 0; padding: 0; color: inherit; font: inherit; } .fi-mark { display: inline-flex; width: 38px; height: 38px; border: 1.5px solid #111; border-radius: 50%; align-items: center; justify-content: center; font-weight: bold; margin-right: 10px; }
@@ -627,35 +627,58 @@
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
 }
-/* Click spray: golden perfume mist burst at the cursor. The layer is
-   fixed, pointer-events:none and never affects layout; each burst
-   removes itself after its animation (see App.js). */
+/* Click spray: a big, unmissable golden perfume mist burst at the
+   tap point. The layer is fixed, pointer-events:none and never
+   affects layout; each burst removes itself after its animation
+   (see App.js). Three parts: a dense mist cloud, 12 golden droplets
+   that fly out in all directions, and an expanding ring. The old
+   effect was a single faint 110px disc that started at 25% size,
+   so on a phone it read as one small dot that vanished. */
 .fi-spray-layer { position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden; }
 .fi-spray {
   position: absolute;
-  width: 110px;
-  height: 110px;
-  margin: -55px 0 0 -55px;
-  border-radius: 50%;
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(243,223,174,.6), rgba(201,163,92,.22) 42%, rgba(201,163,92,0) 68%);
-  animation: fi-spray-burst .9s ease-out forwards;
+}
+.fi-spray-cloud {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,240,196,.9), rgba(240,205,120,.55) 30%, rgba(201,163,92,.28) 55%, rgba(201,163,92,0) 72%);
+  box-shadow: 0 0 60px rgba(233,196,106,.35);
+  animation: fi-spray-burst 1.1s ease-out forwards;
+}
+.fi-spray-drop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3cf, #e3b95e 60%, rgba(227,185,94,0));
+  box-shadow: 0 0 10px rgba(255,220,130,.8);
+  animation: fi-spray-drop .8s ease-out forwards;
 }
 .fi-spray::before {
   content: "";
   position: absolute;
-  inset: 22%;
+  inset: 12%;
   border-radius: 50%;
-  border: 1px solid rgba(243,223,174,.5);
-  animation: fi-spray-ring .9s ease-out forwards;
+  border: 1px solid rgba(243,223,174,.6);
+  animation: fi-spray-ring 1.1s ease-out forwards;
 }
 @keyframes fi-spray-burst {
-  from { transform: scale(.25); opacity: .95; }
-  to { transform: scale(1.5); opacity: 0; }
+  from { transform: scale(.2); opacity: 1; }
+  30% { opacity: 1; }
+  to { transform: scale(1.35); opacity: 0; }
+}
+@keyframes fi-spray-drop {
+  from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  to { transform: translate(calc(-50% + var(--dx, 60px)), calc(-50% + var(--dy, -40px))) scale(.25); opacity: 0; }
 }
 @keyframes fi-spray-ring {
-  from { transform: scale(.4); opacity: .8; }
-  to { transform: scale(1.8); opacity: 0; }
+  from { transform: scale(.35); opacity: .9; }
+  to { transform: scale(2); opacity: 0; }
 }
 
 /* ---- Floating glass pill nav (preview .nav) — dark glass, not
