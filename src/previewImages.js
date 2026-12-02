@@ -25,12 +25,15 @@ export const COLLECTION_IMAGES = {
 
 // Full image URL for a collection: a pasted http(s) link first, then
 // the shipped photo for a dead '/uploads/…' file (or for a
-// collection with no image stored), otherwise the stored value
-// resolved through resolveImage like before.
+// collection with no image stored), then a repo-hosted '/images/…'
+// path as-is (the admin's imgSrc would otherwise prefix it with the
+// backend URL, where those files do not exist), otherwise the stored
+// value resolved through resolveImage like before.
 export function collectionPhoto(c, resolveImage) {
   if (!c) return '';
   if (c.image && c.image.startsWith('http')) return c.image;
   if (!c.image || c.image.startsWith('/uploads/')) return COLLECTION_IMAGES[c.id] || '';
+  if (c.image.startsWith('/images/')) return c.image;
   return resolveImage ? resolveImage(c.image) : c.image;
 }
 
