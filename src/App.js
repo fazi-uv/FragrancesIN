@@ -693,10 +693,20 @@ export default function App() {
     });
   }, [detailId, products]);
 
+  // Product detail opens as a fixed overlay directly in front of the
+  // page: the page underneath never scrolls on open or close, and the
+  // body is locked while a detail is open.
+  useEffect(() => {
+    if (!detailId) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [detailId]);
+
   if (admin) return <Admin onBack={() => { window.location.hash = ''; setAdmin(false); }} />;
 
   const detail = detailId ? visible.find(p => p.id === detailId) : null;
-  const openProduct = (p) => { window.location.hash = `product-${p.id}`; window.scrollTo(0, 0); };
+  const openProduct = (p) => { window.location.hash = `product-${p.id}`; };
   const closeProduct = () => { window.location.hash = ''; };
 
 
