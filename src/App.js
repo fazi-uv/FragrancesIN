@@ -592,16 +592,16 @@ export default function App() {
     void playSpraySound();
     // Vibration: works on Android Chrome; iOS Safari does NOT
     // implement navigator.vibrate at all, so on iPhone there is no
-    // web vibration — the big visible burst is the feedback there.
+    // web vibration — the small visible puff is the feedback there.
     try { if (navigator.vibrate) navigator.vibrate(18); } catch (err) { /* no haptics */ }
     const id = ++sprayIdRef.current;
     const drops = Array.from({ length: 12 }, (_, i) => {
       const angle = (i * 30 + (id % 3) * 11) * Math.PI / 180;
-      const dist = 52 + (i % 3) * 30 + (i % 2) * 12;
+      const dist = 18 + (i % 3) * 10 + (i % 2) * 4;
       return {
         dx: Math.round(Math.cos(angle) * dist),
         dy: Math.round(Math.sin(angle) * dist),
-        size: 6 + (i % 3) * 3,
+        size: 3 + (i % 3) * 2,
         delay: (i % 4) * 0.02,
       };
     });
