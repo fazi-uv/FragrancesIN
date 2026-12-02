@@ -732,6 +732,8 @@
   box-shadow: inset 0 1px 0 rgba(255,244,214,.5), 0 6px 18px rgba(0,0,0,.35);
 }
 .fi-name {
+  display: inline-block;
+  text-align: right;
   font-family: "Cormorant Garamond", Georgia, serif;
   font-weight: 600;
   font-size: 1.12rem;
@@ -741,12 +743,16 @@
 }
 .fi-name-sub {
   display: block;
+  text-align: right;
   font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: .56rem;
   font-weight: 700;
   letter-spacing: .42em;
   color: #ecd096;
   margin-top: 3px;
+  /* Pull back the trailing letter-spacing so the last letter's edge
+     lines up exactly with the right edge of "FRAGRANCES IN" above. */
+  margin-right: -.42em;
 }
 /* Desktop header lockup: the FI circle and the wordmark centred on
    each other. The button becomes a flex row, so the 42px circle sits
@@ -1067,6 +1073,25 @@
   transition: .25s;
 }
 .fi-row button.fi-add-round:hover { filter: brightness(1.08); transform: scale(1.06); }
+/* Out of stock: a quiet gold-outline pill where the add button was,
+   plus a dimmed look for disabled Add-to-bag buttons. */
+.fi-oos {
+  flex: none;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #d8b96f;
+  border: 1px solid rgba(216, 185, 111, .55);
+  border-radius: 999px;
+  padding: 7px 10px;
+  white-space: nowrap;
+}
+button.fi-checkout:disabled, button.fi-hero-add:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  filter: grayscale(.4);
+}
 .fi-collection-card {
   position: relative;
   background: linear-gradient(135deg, rgba(255,250,238,.16), rgba(255,250,238,.055) 46%, rgba(255,250,238,.10));

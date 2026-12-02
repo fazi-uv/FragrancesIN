@@ -91,11 +91,15 @@ function ProductCard({ p, imgSrc, onOpen, onAdd, previewOnly, onRemove }) {
       <p>{p.notes}</p>
       <div className="fi-row">
         <strong>${p.price}</strong>
-        <button
-          type="button"
-          title={previewOnly ? 'Preview only — does not add to the bag' : 'Add to bag'}
-          onClick={onAdd ? (e) => { e.stopPropagation(); onAdd(p); } : undefined}
-        >Add to bag</button>
+        {(p.stock ?? 0) <= 0 ? (
+          <span className="fi-oos">Out of Stock</span>
+        ) : (
+          <button
+            type="button"
+            title={previewOnly ? 'Preview only — does not add to the bag' : 'Add to bag'}
+            onClick={onAdd ? (e) => { e.stopPropagation(); onAdd(p); } : undefined}
+          >Add to bag</button>
+        )}
       </div>
     </article>
   );

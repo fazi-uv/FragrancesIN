@@ -643,13 +643,67 @@ export default function App() {
     el.classList.add('fi-bump');
   }, [count]);
 
+  // SEO: per-product title, meta and JSON-LD when a product page is
+  // open, so every fragrance has its own shareable title and
+  // structured data; the homepage defaults are restored on close.
+  // (Lives before the admin early-return: hooks must run in the same
+  // order every render, so the product is derived here from detailId
+  // instead of the `detail` value defined after that return.)
+  useEffect(() => {
+    const detail = detailId ? products.find(x => x.id === detailId && x.status !== 'Disabled') : null;
+    const SITE = 'https://fragrancesin.vercel.app';
+    const setMeta = (attr, value, content) => {
+      let el = document.querySelector(`meta[${attr}="${value}"]`);
+      if (!el) { el = document.createElement('meta'); el.setAttribute(attr, value); document.head.appendChild(el); }
+      el.setAttribute('content', content);
+    };
+    const setLd = (id, json) => {
+      let el = document.getElementById(id);
+      if (!json) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('script'); el.id = id; el.type = 'application/ld+json'; document.head.appendChild(el); }
+      el.textContent = JSON.stringify(json);
+    };
+    const absImg = (p) => {
+      const img = productImg(p);
+      if (!img) return `${SITE}/images/dior-sauvage.webp`;
+      return img.startsWith('http') ? img : `${SITE}${img.startsWith('/') ? img : `/${img}`}`;
+    };
+    if (!detail) {
+      document.title = 'Fragrances In — Luxury Perfumes & Designer Fragrances | Buy Online USA';
+      setMeta('name', 'description', 'Fragrances In — shop luxury designer perfumes online in the USA: Armani Code, Chanel N°5, Dior Sauvage, Versace Eros, YSL Libre and more. 100% authentic, free shipping over $50, cash on delivery.');
+      setMeta('property', 'og:title', 'Fragrances In — Luxury Perfumes & Designer Fragrances');
+      setMeta('property', 'og:description', 'Shop luxury designer perfumes online in the USA. 100% authentic fragrances, free shipping over $50, cash on delivery.');
+      setMeta('property', 'og:image', `${SITE}/images/dior-sauvage.webp`);
+      setLd('fi-product-ld', null);
+      return;
+    }
+    const brand = detail.name.split(' ')[0];
+    document.title = `${detail.name} — Fragrances In | Luxury Perfume USA`;
+    setMeta('name', 'description', `${detail.name} — ${detail.notes}. ${detail.description || ''} Buy ${detail.name} online at Fragrances In, USA. 100% authentic, free shipping over $50.`);
+    setMeta('property', 'og:title', `${detail.name} — Fragrances In`);
+    setMeta('property', 'og:description', `${detail.name} — ${detail.notes}. $${detail.price} at Fragrances In, USA.`);
+    setMeta('property', 'og:image', absImg(detail));
+    setMeta('property', 'og:url', `${SITE}/#product-${detail.id}`);
+    setLd('fi-product-ld', {
+      '@context': 'https://schema.org', '@type': 'Product',
+      name: detail.name, image: absImg(detail),
+      description: detail.description || `${detail.name} — ${detail.notes}`,
+      brand: { '@type': 'Brand', name: brand },
+      offers: { '@type': 'Offer', url: `${SITE}/#product-${detail.id}`, priceCurrency: 'USD', price: detail.price, availability: isOutOfStock(detail) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition' },
+    });
+  }, [detailId, products]);
+
   if (admin) return <Admin onBack={() => { window.location.hash = ''; setAdmin(false); }} />;
 
   const detail = detailId ? visible.find(p => p.id === detailId) : null;
   const openProduct = (p) => { window.location.hash = `product-${p.id}`; window.scrollTo(0, 0); };
   const closeProduct = () => { window.location.hash = ''; };
 
+
+
+  const isOutOfStock = (p) => (p.stock ?? 0) <= 0;
   const add = (p, qty = 1) => {
+    if (isOutOfStock(p)) return;
     setCart(c => {
       const f = c.find(i => i.id === p.id);
       return f ? c.map(i => i.id === p.id ? { ...i, qty: i.qty + qty } : i) : [...c, { ...p, qty }];
@@ -669,6 +723,11 @@ export default function App() {
   const placeOrder = async (e) => {
     e.preventDefault();
     setCoErr('');
+    // Out-of-stock items can never be checked out: if anything in the
+    // bag is out of stock (or the bag is empty), refuse the order.
+    if (cart.length === 0) { setCoErr('Your bag is empty.'); return; }
+    const oos = cart.find(i => (products.find(p => p.id === i.id)?.stock ?? 0) <= 0);
+    if (oos) { setCoErr(`${oos.name} is out of stock and cannot be ordered right now. Please remove it from your bag.`); return; }
     if (!customer.name.trim() || !customer.phone.trim() || !customer.address.trim() || !customer.postalCode.trim()) {
       setCoErr('Please fill in your name, phone, delivery address and postal code.');
       return;
@@ -756,8 +815,12 @@ export default function App() {
               <div className="fi-qty fi-detail-qty">
                 <button onClick={() => setDetailQty(q => Math.max(1, q - 1))}>−</button><span>{detailQty}</span><button onClick={() => setDetailQty(q => q + 1)}>+</button>
               </div>
-              <button className="fi-checkout" onClick={() => add(detail, detailQty)}>Add to bag — ${detail.price * detailQty}</button>
-              <p className="fi-note">Free delivery over $75 · Payments: Stripe / PayPal — direct to your account.</p>
+              {isOutOfStock(detail) ? (
+                <button className="fi-checkout" disabled>Out of Stock</button>
+              ) : (
+                <button className="fi-checkout" onClick={() => add(detail, detailQty)}>Add to bag — ${detail.price * detailQty}</button>
+              )}
+              <p className="fi-note">Free delivery on orders over $50 · Cash on Delivery — pay when your order arrives.</p>
             </div>
           </div>
           <h2>You may also like</h2>
@@ -771,7 +834,7 @@ export default function App() {
                 )}
                 <h3>{p.name}</h3><p>{p.notes}</p>
                 {p.serial && <p className="fi-serial">SERIAL · {p.serial}</p>}
-                <div className="fi-row"><strong>${p.price}</strong><button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button></div>
+                <div className="fi-row"><strong>${p.price}</strong>{isOutOfStock(p) ? (<span className="fi-oos">Out of Stock</span>) : (<button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button>)}</div>
               </article>
             ))}
           </div>
@@ -1022,7 +1085,11 @@ export default function App() {
             </div>
           )}
           {featured && (
-            <button type="button" className="fi-hero-add" onClick={() => add(featured)}>Add to bag — ${featured.price}</button>
+            isOutOfStock(featured) ? (
+              <button type="button" className="fi-hero-add" disabled>Out of Stock</button>
+            ) : (
+              <button type="button" className="fi-hero-add" onClick={() => add(featured)}>Add to bag — ${featured.price}</button>
+            )
           )}
         </div>
       </section>
@@ -1053,7 +1120,7 @@ export default function App() {
               <h3>{p.name}</h3>
               <p>{p.notes}</p>
               {p.serial && <p className="fi-serial">SERIAL · {p.serial}</p>}
-              <div className="fi-row"><strong>${p.price}</strong><button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button></div>
+              <div className="fi-row"><strong>${p.price}</strong>{isOutOfStock(p) ? (<span className="fi-oos">Out of Stock</span>) : (<button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button>)}</div>
             </article>
           ))}
         </div>
@@ -1108,7 +1175,7 @@ export default function App() {
               <h3>{p.name}</h3>
               <p>{p.notes}</p>
               {p.serial && <p className="fi-serial">SERIAL · {p.serial}</p>}
-              <div className="fi-row"><strong>${p.price}</strong><button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button></div>
+              <div className="fi-row"><strong>${p.price}</strong>{isOutOfStock(p) ? (<span className="fi-oos">Out of Stock</span>) : (<button className="fi-add-round" aria-label={`Add ${p.name} to bag`} onClick={(e) => { e.stopPropagation(); add(p); }}>+</button>)}</div>
             </article>
           ))}
         </div>
